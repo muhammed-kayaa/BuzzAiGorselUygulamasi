@@ -1,172 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#09090B">
+    android:orientation="vertical">
 
-    <LinearLayout
+    <include
+        android:id="@+id/topBar"
+        layout="@layout/top_bar" />
+
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:layout_height="match_parent"
+        android:scrollbars="none">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Premium Paketler"
-            android:textSize="28sp"
-            android:textColor="#FFFFFF"
-            android:textStyle="bold"
-            android:layout_marginBottom="24dp"
-            android:layout_marginStart="4dp" />
-
-        <!-- 1. BASİT PLAN (MAVİ KONSEPT) -->
-        <com.google.android.material.card.MaterialCardView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            app:cardBackgroundColor="#141419"
-            app:cardCornerRadius="16dp"
-            app:strokeWidth="1.5dp"
-            app:strokeColor="#3B82F6"
-            app:cardElevation="0dp">
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="24dp">
 
-            <LinearLayout
+            <TextView
+                style="@style/PageTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
+                android:layout_marginBottom="28dp"
+                android:text="Şu an ücretsiz kullanıyorsun" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🥉 Basit Plan"
-                    android:textColor="#3B82F6"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="12dp"/>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Günlük 50 üretim kredisi, standart çözünürlükte dışa aktarım ve temel yapay zeka modelleriyle sosyal medya içeriklerinizi hızlandırmak için idealdir. Sisteme standart öncelikli giriş sağlar."
-                    android:textColor="#A0A0A0"
-                    android:textSize="14sp"
-                    android:lineSpacingExtra="4dp"
-                    android:layout_marginBottom="16dp"/>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnBasitPlan"
-                    android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:text="Aylık 250 TL"
-                    android:textAllCaps="false"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:textColor="#FFFFFF"
-                    app:backgroundTint="#3B82F6"
-                    app:cornerRadius="12dp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- 2. KİŞİSEL PLAN (MOR KONSEPT) -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            app:cardBackgroundColor="#141419"
-            app:cardCornerRadius="16dp"
-            app:strokeWidth="1.5dp"
-            app:strokeColor="#A855F7"
-            app:cardElevation="0dp">
-
-            <LinearLayout
+            <TextView
+                android:id="@+id/tvDaily"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
+                android:layout_marginBottom="14dp"
+                android:text="Her gün yapay zeka ile tasarım"
+                android:textSize="20sp"
+                android:textStyle="bold" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🥈 Kişisel Plan"
-                    android:textColor="#A855F7"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="12dp"/>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Sınırsız hyper-realistic üretim, yüksek çözünürlüklü cinematic dışa aktarım ve viral potansiyeli yüksek Reels konseptleri oluşturmak için öncelikli sunucu erişimi içerir. Tasarımlarda su izi (watermark) bulunmaz."
-                    android:textColor="#E9D5FF"
-                    android:textSize="14sp"
-                    android:lineSpacingExtra="4dp"
-                    android:layout_marginBottom="16dp"/>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnKisiselPlan"
-                    android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:text="Aylık 500 TL"
-                    android:textAllCaps="false"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:textColor="#FFFFFF"
-                    app:backgroundTint="#A855F7"
-                    app:cornerRadius="12dp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- 3. İŞLETME PLANI (ALTIN/TURUNCU KONSEPT) -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="24dp"
-            app:cardBackgroundColor="#141419"
-            app:cardCornerRadius="16dp"
-            app:strokeWidth="1.5dp"
-            app:strokeColor="#F59E0B"
-            app:cardElevation="0dp">
-
-            <LinearLayout
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
+                android:layout_marginBottom="14dp"
+                android:text="Ajansın hazırladığı bütün tasarımlar"
+                android:textSize="20sp"
+                android:textStyle="bold" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🥇 İşletme Planı"
-                    android:textColor="#F59E0B"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="12dp"/>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:text="Logo, yazı, fiyat ve video için sınır yok"
+                android:textSize="20sp"
+                android:textStyle="bold" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Reklam ajansları ve markalar için tam ticari lisans, özel 3D maskot tasarımı altyapısı, ürün fotoğrafçılığı için stüdyo kalitesinde 4K render desteği ve sınırsız, anında sunucu yanıt süresi içerir."
-                    android:textColor="#FEF3C7"
-                    android:textSize="14sp"
-                    android:lineSpacingExtra="4dp"
-                    android:layout_marginBottom="16dp"/>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnIsletmePlani"
-                    android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:text="Aylık 1000 TL"
-                    android:textAllCaps="false"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:textColor="#FFFFFF"
-                    app:backgroundTint="#F59E0B"
-                    app:cornerRadius="12dp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-    </LinearLayout>
-</ScrollView>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="Üyelik paketlerini hazırlıyoruz. Hazır olduğunda bu sayfada göreceksin."
+                android:textSize="16sp" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

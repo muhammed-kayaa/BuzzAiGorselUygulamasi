@@ -23,18 +23,19 @@ import java.net.UnknownHostException
 
 data class StudioState(
     val concept: Concept,
-    /** Vitrinden seçilen referans; varsa konseptin yerine geçer. */
+    /** Ajansın yayınladığı tasarım; varsa hazır tasarımın yerine geçer. */
     val design: Design? = null,
     val note: String = "",
     val format: OutputFormat = OutputFormat.ORIGINAL,
     val changeLevel: Int = DEFAULT_CHANGE_LEVEL,
     val inputUri: String? = null,
     val resultUri: String? = null,
-    val isGenerating: Boolean = false
+    /** Üretilmekte olan tasarımın adı; kullanıcı bu sırada başka tasarım seçmiş olabilir. */
+    val generatingTitle: String? = null
 ) {
+    val isGenerating get() = generatingTitle != null
     val title get() = design?.title ?: concept.title
-    val description
-        get() = if (design != null) "Ürünün bu tasarımın sahnesine yerleştirilir" else concept.mode.description
+    val poster get() = design?.let { Poster.of(it) } ?: Poster.of(concept)
 
     companion object {
         const val DEFAULT_CHANGE_LEVEL = 30
@@ -46,7 +47,10 @@ data class LibraryState(
     val designs: List<Design> = emptyList(),
     val isLoading: Boolean = false,
     val failed: Boolean = false
-)
+) {
+    /** Ajans tasarım yayınlayana kadar hazır tasarımlar gösterilir. */
+    val posters get() = if (designs.isEmpty()) Concept.entries.map { Poster.of(it) } else designs.map { Poster.of(it) }
+}
 
 /**
  * Stüdyonun durumu ve üretim işi. Activity'ye bağlıdır; bu yüzden sekme değişince
@@ -73,6 +77,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private val _library = MutableStateFlow(LibraryState(designs = savedDesigns()))
     val library: StateFlow<LibraryState> get() = _library
 
+    /** Vitrinde kalınan yer; sekme değişince kaybolmasın. */
+    var shownSector: String? = null
+    var shownPoster: String? = null
+
     // Konsept değişince artar: eski üretimin sonucu yeni konseptin ekranına düşmesin
     private var session = 0
 
@@ -95,11 +103,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private fun savedFile(key: String) =
         prefs.getString(key, null)?.takeIf { ImageStore.existingFile(it) != null }
 
-    fun selectConcept(concept: Concept) = startOver(StudioState(concept))
-
-    fun selectDesign(design: Design) = startOver(StudioState(Concept.FREE, design))
-
-    fun reset() = startOver(StudioState(Concept.FREE))
+    fun select(poster: Poster) = startOver(StudioState(poster.concept ?: Concept.STRAWBERRY, poster.design))
 
     private fun startOver(fresh: StudioState) {
         session++
@@ -109,7 +113,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             .remove(KEY_NOTE).remove(KEY_FORMAT).remove(KEY_CHANGE_LEVEL)
             .remove(KEY_INPUT).remove(ImageStore.KEY_RESULT)
             .apply()
-        _state.update { fresh.copy(isGenerating = it.isGenerating) }
+        _state.update { fresh.copy(generatingTitle = it.generatingTitle) }
     }
 
     fun setNote(note: String) {
@@ -148,13 +152,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (current.isGenerating) return
         val inputUri = current.inputUri
         if (inputUri == null) {
-            _messages.trySend("Lütfen görsel yükleyin!")
+            _messages.trySend("Önce ürününün fotoğrafını seç.")
             return
         }
 
         val request = GenerationRequest(inputUri, current.concept, current.design, current.note, current.format, current.changeLevel)
         val startedIn = session
-        _state.update { it.copy(isGenerating = true) }
+        _state.update { it.copy(generatingTitle = current.title) }
         notifier.showProcessing()
 
         viewModelScope.launch {
@@ -167,20 +171,25 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 if (startedIn == session) {
                     prefs.edit().putString(ImageStore.KEY_RESULT, resultUri).apply()
                     _state.update { it.copy(resultUri = resultUri) }
-                    _messages.send("${current.title} başarıyla uygulandı!")
-                } else {
-                    _messages.send("${current.title} görselin hazır, Geçmiş'te bulabilirsin.")
                 }
+                _messages.send("${current.title} hazır, Tasarımlarım'da bulabilirsin.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _messages.send(readable(e))
             } finally {
-                _state.update { it.copy(isGenerating = false) }
+                _state.update { it.copy(generatingTitle = null) }
                 if (succeeded) notifier.showDone() else notifier.cancel()
             }
             refreshCredits()
         }
+    }
+
+    /** Silinen görsel stüdyoda da gösterilmesin. */
+    fun forgetResult(uri: String) {
+        if (_state.value.resultUri != uri) return
+        prefs.edit().remove(ImageStore.KEY_RESULT).apply()
+        _state.update { it.copy(resultUri = null) }
     }
 
     /** Bağlantı yoksa sessizce geçer; kredi son bilinen haliyle kalır. */

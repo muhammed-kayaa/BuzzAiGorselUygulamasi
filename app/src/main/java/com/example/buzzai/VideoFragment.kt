@@ -8,7 +8,6 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.os.bundleOf
 import androidx.core.view.isInvisible
-import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -21,7 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Tasarımı hareketli videoya çevirir. Telefonda üretilir, kredi harcamaz. */
-class VideoFragment : Fragment() {
+class VideoFragment : PageFragment() {
 
     private var _binding: FragmentVideoBinding? = null
     private val binding get() = _binding!!
@@ -42,6 +41,9 @@ class VideoFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        binding.topBar.tvBarTitle.text = "Hareketli video"
+        takeColorsFrom(imageUrl)
+
         motionChips.forEach { (id, motion) -> view.findViewById<View>(id).setOnClickListener { viewModel.setMotion(motion) } }
         durationChips.forEach { (id, seconds) -> view.findViewById<View>(id).setOnClickListener { viewModel.setSeconds(seconds) } }
         binding.btnSaveVideo.setOnClickListener { viewModel.save(imageUrl, brand, spec) }
@@ -55,7 +57,7 @@ class VideoFragment : Fragment() {
                     }
                 }
                 launch {
-                    viewModel.saved.collect { openOnTop(ResultFragment().apply { arguments = bundleOf("imageUrl" to it) }) }
+                    viewModel.saved.collect { openOnTop(ResultFragment.of(it)) }
                 }
                 launch { viewModel.errors.collect { Toast.makeText(requireContext(), it, Toast.LENGTH_LONG).show() } }
             }
@@ -69,7 +71,7 @@ class VideoFragment : Fragment() {
         (motionChips.keys + durationChips.keys).forEach { binding.root.findViewById<View>(it).isEnabled = !isSaving }
 
         binding.btnSaveVideo.isEnabled = !isSaving
-        binding.btnSaveVideo.text = if (isSaving) "Hazırlanıyor… %${state.progress}" else "Videoyu Oluştur"
+        binding.btnSaveVideo.text = if (isSaving) "Hazırlanıyor %${state.progress}" else "Videoyu oluştur"
         binding.progressVideo.isInvisible = !isSaving
         binding.progressVideo.progress = state.progress ?: 0
 

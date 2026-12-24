@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <!-- Açılış rengi; sayfalar kendi rengini PageColors ile alır -->
+    <color name="page">#F3A99C</color>
+    <color name="ink">#3D0D12</color>
+    <color name="surface">#FBE6E1</color>
 </resources>

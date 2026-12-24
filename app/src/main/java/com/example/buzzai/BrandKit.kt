@@ -24,6 +24,7 @@ import java.io.File
 /** İşletmenin tasarımlara eklenen kimliği. */
 data class BrandKit(
     val name: String = "",
+    val sector: String = "",
     val phone: String = "",
     val instagram: String = "",
     val color: Int = DEFAULT_COLOR,
@@ -57,6 +58,7 @@ class BrandViewModel(app: Application) : AndroidViewModel(app) {
     private val _brand = MutableStateFlow(
         BrandKit(
             name = prefs.getString(KEY_NAME, null).orEmpty(),
+            sector = prefs.getString(KEY_SECTOR, null).orEmpty(),
             phone = prefs.getString(KEY_PHONE, null).orEmpty(),
             instagram = prefs.getString(KEY_INSTAGRAM, null).orEmpty(),
             color = prefs.getInt(KEY_COLOR, BrandKit.DEFAULT_COLOR),
@@ -69,9 +71,14 @@ class BrandViewModel(app: Application) : AndroidViewModel(app) {
     val messages = _messages.receiveAsFlow()
 
     fun setName(value: String) = save { it.copy(name = value) }
+    fun setSector(value: String) = save { it.copy(sector = value) }
     fun setPhone(value: String) = save { it.copy(phone = value) }
     fun setInstagram(value: String) = save { it.copy(instagram = value) }
     fun setColor(value: Int) = save { it.copy(color = value) }
+
+    /** Karşılama yalnızca ilk açılışta, bilgisi olmayan işletmeye gösterilir. */
+    fun shouldWelcome() = brand.value.isEmpty && !prefs.getBoolean(KEY_WELCOMED, false)
+    fun welcomed() = prefs.edit().putBoolean(KEY_WELCOMED, true).apply()
 
     fun removeLogo() {
         _brand.value.logo?.delete()
@@ -116,6 +123,7 @@ class BrandViewModel(app: Application) : AndroidViewModel(app) {
         val kit = _brand.value
         prefs.edit()
             .putString(KEY_NAME, kit.name)
+            .putString(KEY_SECTOR, kit.sector)
             .putString(KEY_PHONE, kit.phone)
             .putString(KEY_INSTAGRAM, kit.instagram)
             .putInt(KEY_COLOR, kit.color)
@@ -124,8 +132,10 @@ class BrandViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        const val KEY_WELCOMED = "KARSILAMA_GOSTERILDI"
         private const val LOGO_SIDE = 512
         private const val KEY_NAME = "ISLETME_ADI"
+        private const val KEY_SECTOR = "ISLETME_SEKTOR"
         private const val KEY_PHONE = "ISLETME_TELEFON"
         private const val KEY_INSTAGRAM = "ISLETME_INSTAGRAM"
         private const val KEY_COLOR = "ISLETME_RENK"

@@ -91,7 +91,7 @@ const PAGE = String.raw`<!DOCTYPE html>
 </main>
 <script nonce="__NONCE__">
 const $ = (id) => document.getElementById(id);
-const SECTORS = ["Kafe", "Restoran", "Pastane", "Kuaför", "Butik", "Kozmetik", "Takı", "Emlak"];
+const SECTORS = ["Kafe", "Restoran", "Pastane", "Kuaför", "Butik", "Kozmetik", "Takı", "Elektronik", "Emlak"];
 const ERRORS = {
   wrong_password: "Parola yanlış.",
   too_many_attempts: "Çok fazla yanlış deneme yapıldı. Yarın tekrar dene.",

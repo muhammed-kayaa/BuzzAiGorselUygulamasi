@@ -13,9 +13,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.core.app.NotificationManagerCompat
-import androidx.fragment.app.Fragment
+import androidx.core.view.isVisible
+import com.bumptech.glide.Glide
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -23,7 +23,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.buzzai.databinding.FragmentProfileBinding
 import kotlinx.coroutines.launch
 
-class ProfileFragment : Fragment() {
+/** İşletmem: işletmenin kartı, kalan hak ve ayarlar. */
+class ProfileFragment : PageFragment() {
+
+    override val showsNavigation = true
 
     private var _binding: FragmentProfileBinding? = null
     private val binding get() = _binding!!
@@ -53,33 +56,24 @@ class ProfileFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 studio.credits.collect {
-                    binding.tvCredits.text = "Kalan Günlük Kredi: " + (it?.let { c -> "${c.remaining}/${c.limit}" } ?: "—")
+                    binding.tvCredits.isVisible = it != null
+                    binding.tvCredits.text = "Bugün ${it?.remaining} yapay zeka hakkın var. Hakların her gece yenilenir."
                 }
             }
         }
 
-        // İŞLETME BİLGİLERİM
+        // İŞLETME KARTI
         val brand = ViewModelProvider(requireActivity())[BrandViewModel::class.java]
         binding.cardIsletme.setOnClickListener { openOnTop(BrandFragment()) }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                brand.brand.collect { binding.tvProfileName.text = it.name.ifBlank { "BuzzAI Kullanıcısı" } }
+                brand.brand.collect { showBrand(it) }
             }
         }
 
-        // 1. KULLANICI AYARLARI (Göstermelik havalı menü açılır)
-        binding.cardKullaniciAyarlari.setOnClickListener {
-            val options = arrayOf("Profili Düzenle", "Şifre Değiştir", "Hesabı Sil")
-            AlertDialog.Builder(requireContext())
-                .setTitle("Kullanıcı Ayarları")
-                .setItems(options) { _, which ->
-                    Toast.makeText(requireContext(), "${options[which]} seçeneği yakında aktif olacak.", Toast.LENGTH_SHORT).show()
-                }
-                .setNegativeButton("Kapat", null)
-                .show()
-        }
+        binding.rowMembership.setOnClickListener { openOnTop(StoreFragment()) }
 
-        // 2. BİLDİRİMLER
+        // BİLDİRİMLER
         // (tıklama dinlenir; böylece ekran dönünce geri yüklenen değer ayarı değiştirmez)
         binding.swNotifications.setOnClickListener {
             when {
@@ -91,12 +85,7 @@ class ProfileFragment : Fragment() {
             }
         }
 
-        // 3. DİL SEÇENEKLERİ
-        binding.cardDil.setOnClickListener {
-            Toast.makeText(requireContext(), "Dil seçenekleri çok yakında eklenecek!", Toast.LENGTH_SHORT).show()
-        }
-
-        // 4. INSTAGRAM HESABI (Doğrudan Stratejik Ajans sayfasına gider)
+        // INSTAGRAM HESABI (Doğrudan Stratejik Ajans sayfasına gider)
         binding.cardInstagram.setOnClickListener {
             val uri = Uri.parse("https://www.instagram.com/stratejikajans/")
             val intent = Intent(Intent.ACTION_VIEW, uri)
@@ -109,17 +98,17 @@ class ProfileFragment : Fragment() {
             }
         }
 
-        // 5. PAYLAŞ
+        // PAYLAŞ
         binding.cardPaylas.setOnClickListener {
             val sendIntent = Intent().apply {
                 action = Intent.ACTION_SEND
-                putExtra(Intent.EXTRA_TEXT, "BuzzAI ile harika yapay zeka görselleri üretiyorum! Sen de hemen denemelisin.")
+                putExtra(Intent.EXTRA_TEXT, "İşletmemin tasarımlarını BuzzAI ile hazırlıyorum, sen de dene.")
                 type = "text/plain"
             }
             startActivity(Intent.createChooser(sendIntent, "BuzzAI'yi Paylaş"))
         }
 
-        // 6. PUAN VER
+        // PUAN VER
         binding.cardPuanVer.setOnClickListener {
             val appPackageName = requireContext().packageName
             try {
@@ -129,7 +118,7 @@ class ProfileFragment : Fragment() {
             }
         }
 
-        // 7. BİZE ULAŞIN
+        // BİZE ULAŞIN
         binding.cardBizeUlasin.setOnClickListener {
             val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
                 data = Uri.parse("mailto:")
@@ -142,6 +131,17 @@ class ProfileFragment : Fragment() {
                 Toast.makeText(requireContext(), "Cihazda kurulu bir e-posta uygulaması bulunamadı.", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    private fun showBrand(brand: BrandKit) {
+        setColors(PageColors.from(brand.color))
+        val onCard = DesignRenderer.textColorOn(brand.color)
+        binding.cardIsletme.setCardBackgroundColor(brand.color)
+        binding.tvProfileName.text = brand.name.ifBlank { "İşletmeni tanıt" }
+        binding.tvContact.text = brand.contactLine.ifBlank { "Logon ve iletişim bilgilerin tasarımlarına eklensin" }
+        listOf(binding.tvProfileName, binding.tvContact, binding.tvEdit).forEach { it.setTextColor(onCard) }
+        binding.cardLogo.isVisible = brand.logo != null
+        if (brand.logo != null) Glide.with(this).load(brand.logo).into(binding.ivLogo)
     }
 
     override fun onResume() {
@@ -157,7 +157,7 @@ class ProfileFragment : Fragment() {
     private fun setNotifications(enabled: Boolean) {
         sharedPref.edit().putBoolean(GenerationNotifier.KEY_ENABLED, enabled).apply()
         _binding?.swNotifications?.isChecked = enabled
-        val msg = if (enabled) "Bildirimler Açıldı" else "Bildirimler Kapatıldı"
+        val msg = if (enabled) "Bildirimler açıldı" else "Bildirimler kapatıldı"
         Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
     }
 

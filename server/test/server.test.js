@@ -245,3 +245,13 @@ test("panel hatalı bilgiyi kabul etmez", async () => {
     assert.equal((await addDesign(bad)).status, 400, JSON.stringify(bad).slice(0, 40));
   }
 });
+
+test("uygulamadaki hazır tasarımın görseli referans olarak iletilir", async () => {
+  const token = await tokenOf(1);
+  reply = () => Response.json({ id: "up1" });
+  const reference = new Blob([JPEG]);
+  assert.equal((await generate(token, { mode: "background", reference })).status, 202);
+  assert.deepEqual(new Uint8Array(await calls[0].form.get("background_reference").arrayBuffer()), JPEG);
+  assert.equal((await generate(token, { mode: "restyle", reference })).status, 400);
+  assert.equal((await generate(token, { mode: "background", reference: "metin" })).status, 400);
+});

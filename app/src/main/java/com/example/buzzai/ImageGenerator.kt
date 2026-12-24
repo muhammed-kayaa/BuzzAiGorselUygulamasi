@@ -20,15 +20,13 @@ import java.io.IOException
 data class GenerationRequest(
     val inputUri: String,
     val concept: Concept,
-    /** Seçildiyse konsept yerine bu referans kullanılır. */
+    /** Ajansın yayınladığı tasarım; seçildiyse hazır tasarımın yerine geçer. */
     val design: Design?,
     val note: String,
     val format: OutputFormat,
     /** 0-100: düşükse orijinale yakın, yüksekse daha farklı. */
     val changeLevel: Int
 ) {
-    val mode get() = if (design != null) GenerationMode.BACKGROUND else concept.mode
-
     /** Referansın sahne tarifi sunucuda eklenir. */
     val prompt get() = if (design != null) note.trim() else concept.promptWith(note)
 }
@@ -51,15 +49,22 @@ class ImageGenerator(
             api.createGeneration(
                 auth = auth,
                 image = image,
-                mode = textPart(request.mode.apiName),
+                mode = textPart("background"),
                 prompt = textPart(request.prompt),
                 changeLevel = textPart(request.changeLevel.toString()),
-                designId = request.design?.let { textPart(it.id) }
+                designId = request.design?.let { textPart(it.id) },
+                reference = if (request.design == null) referenceOf(request.concept) else null
             )
         }
         val body = session.bodyOf(created)
         val result = if (created.code() == 202) awaitResult(jobId(body)) else body
         return store.saveResult(result.byteStream(), before = photo)
+    }
+
+    /** Yapay zeka, hazır tasarımın ürünsüz halini örnek alır. */
+    private fun referenceOf(concept: Concept): MultipartBody.Part {
+        val bytes = context.resources.openRawResource(concept.background).use { it.readBytes() }
+        return MultipartBody.Part.createFormData("reference", "reference.jpg", bytes.toRequestBody("image/jpeg".toMediaTypeOrNull()))
     }
 
     private fun jobId(body: ResponseBody): String =
@@ -101,7 +106,7 @@ class ImageGenerator(
             val source = load.get()
             val target = request.format.size ?: ImageSizing.targetSize(source.width, source.height)
             // Arka plan zaten değişeceği için ürün kırpılmaz, etrafı doldurulur
-            val keepWhole = request.format != OutputFormat.ORIGINAL && request.mode == GenerationMode.BACKGROUND
+            val keepWhole = request.format != OutputFormat.ORIGINAL
             return if (keepWhole) fitInside(source, target) else cropTo(source, target)
         } finally {
             glide.clear(load)

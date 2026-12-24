@@ -4,65 +4,74 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
-import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
-import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
+import androidx.recyclerview.widget.GridLayoutManager
+import com.example.buzzai.databinding.FragmentHistoryBinding
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-class HistoryFragment : Fragment() {
+/** Tasarımlarım: üretilen görseller, bitmiş tasarımlar ve videolar. */
+class HistoryFragment : PageFragment() {
 
-    // Üstte açılan sayfadan her dönüşte artar; yeni tasarım listede görünsün
-    private val returned = MutableStateFlow(0)
+    override val showsNavigation = true
 
-    override fun onHiddenChanged(hidden: Boolean) {
-        super.onHiddenChanged(hidden)
-        if (!hidden) returned.value++
+    private var _binding: FragmentHistoryBinding? = null
+    private val binding get() = _binding!!
+
+    private val adapter = HistoryAdapter { openOnTop(ResultFragment.of(it)) }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        _binding = FragmentHistoryBinding.inflate(inflater, container, false)
+        return binding.root
     }
-
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View? = inflater.inflate(R.layout.fragment_history, container, false)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val rvHistory = view.findViewById<RecyclerView>(R.id.rvHistory)
-        val tvEmpty = view.findViewById<TextView>(R.id.tvEmptyHistory)
-
-        val adapter = HistoryAdapter(emptyList()) { clickedImageUrl ->
-            // Bir resme tıklandığında ResultFragment'ı (Tam Boy / Kaydet ekranını) aç
-            parentFragmentManager.beginTransaction()
-                .hide(this@HistoryFragment)
-                .add(R.id.fragment_container, ResultFragment().apply { arguments = bundleOf("imageUrl" to clickedImageUrl) })
-                .addToBackStack(null) // Geri tuşuyla tekrar History'ye dönebilmek için
-                .commit()
-        }
-        rvHistory.layoutManager = LinearLayoutManager(requireContext())
-        rvHistory.adapter = adapter
+        binding.rvHistory.layoutManager = GridLayoutManager(requireContext(), resources.getInteger(R.integer.gallery_columns))
+        binding.rvHistory.adapter = adapter
+        binding.btnGoHome.setOnClickListener { (activity as MainActivity).openTab(R.id.navHome) }
+        binding.chipGroupFilter.setOnCheckedStateChangeListener { _, _ -> refresh() }
 
         // Üretim bu sayfa açıkken biterse liste kendiliğinden yenilensin
-        val store = ImageStore(requireContext().applicationContext)
-        val viewModel = ViewModelProvider(requireActivity())[StudioViewModel::class.java]
+        val studio = ViewModelProvider(requireActivity())[StudioViewModel::class.java]
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.state.map { it.isGenerating }.distinctUntilChanged().combine(returned) { _, _ -> }.collect {
-                    val items = store.history()
-                    adapter.submitList(items)
-                    tvEmpty.isVisible = items.isEmpty()
-                    rvHistory.isVisible = items.isNotEmpty()
-                }
+                studio.state.map { it.isGenerating }.distinctUntilChanged().collect { refresh() }
             }
         }
+    }
+
+    // Üstte açılan sayfada eklenen veya silinen tasarım listeye yansısın
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && view != null) refresh()
+    }
+
+    private fun refresh() {
+        val all = ImageStore(requireContext()).history()
+        val items = when (binding.chipGroupFilter.checkedChipId) {
+            R.id.chipImages -> all.filterNot { ImageStore.isVideo(it) }
+            R.id.chipVideos -> all.filter { ImageStore.isVideo(it) }
+            else -> all
+        }
+        adapter.submit(items)
+        // Sayfa son tasarımın rengini alır
+        all.firstOrNull()?.let { takeColorsFrom(it) }
+        binding.chipGroupFilter.isVisible = all.isNotEmpty()
+        binding.layoutEmpty.isVisible = items.isEmpty()
+        binding.tvEmpty.text = if (all.isEmpty()) "İlk tasarımın burada duracak. Vitrinden bir afiş seç, ürününün fotoğrafını ekle."
+        else if (binding.chipGroupFilter.checkedChipId == R.id.chipVideos) "Henüz videon yok. Bir görseli aç, yazı ekle ve \"Hareketli video yap\"a bas."
+        else "Henüz görselin yok."
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        binding.rvHistory.adapter = null
+        _binding = null
     }
 }

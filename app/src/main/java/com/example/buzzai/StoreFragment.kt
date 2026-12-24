@@ -4,44 +4,32 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
-import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.buzzai.databinding.FragmentStoreBinding
+import kotlinx.coroutines.launch
 
-class StoreFragment : Fragment() {
+/** Üyelik. Paketler hazır olana kadar yalnızca gerçekten sunulanı anlatır. */
+class StoreFragment : PageFragment() {
 
-    private var _binding: FragmentStoreBinding? = null
-    private val binding get() = _binding!!
-
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        _binding = FragmentStoreBinding.inflate(inflater, container, false)
-        return binding.root
-    }
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(R.layout.fragment_store, container, false)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        // 1. Basit Plan Butonu
-        binding.btnBasitPlan.setOnClickListener {
-            Toast.makeText(requireContext(), "Basit Plan: Google Play altyapısı test aşamasında! 🚀", Toast.LENGTH_SHORT).show()
+        val binding = FragmentStoreBinding.bind(view)
+        binding.topBar.tvBarTitle.text = "Üyelik"
+        val brand = ViewModelProvider(requireActivity())[BrandViewModel::class.java].brand.value
+        setColors(PageColors.from(brand.color), animate = false)
+        val credits = ViewModelProvider(requireActivity())[StudioViewModel::class.java].credits
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                credits.collect {
+                    binding.tvDaily.text = if (it == null) "Her gün yapay zeka ile tasarım" else "Her gün yapay zeka ile ${it.limit} tasarım"
+                }
+            }
         }
-
-        // 2. Kişisel Plan Butonu
-        binding.btnKisiselPlan.setOnClickListener {
-            Toast.makeText(requireContext(), "Kişisel Plan: Google Play altyapısı test aşamasında! 🚀", Toast.LENGTH_SHORT).show()
-        }
-
-        // 3. İşletme Planı Butonu
-        binding.btnIsletmePlani.setOnClickListener {
-            Toast.makeText(requireContext(), "İşletme Planı: Google Play altyapısı test aşamasında! 🚀", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
     }
 }

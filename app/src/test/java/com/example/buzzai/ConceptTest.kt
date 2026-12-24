@@ -7,23 +7,29 @@ import org.junit.Test
 class ConceptTest {
     @Test
     fun backgroundPrompts_doNotNameAProduct() {
-        val products = listOf("product", "beverage", "strawberry", "coffee", "cup", "bottle", "water purification", "person")
-        for (concept in Concept.entries.filter { it.mode == GenerationMode.BACKGROUND }) {
+        val products = listOf("product", "beverage", "drink", "speaker", "cream", "perfume", "jar", "cup", "bottle", "water purification", "person")
+        for (concept in Concept.entries) {
             for (word in products) assertTrue("${concept.title}: $word", !concept.prompt.contains(word, ignoreCase = true))
         }
     }
 
     @Test
     fun note_isAddedToPrompt() {
-        assertEquals(Concept.MARBLE.prompt, Concept.MARBLE.promptWith("  "))
-        assertEquals("green leaves. ${Concept.MARBLE.prompt}", Concept.MARBLE.promptWith(" green leaves "))
-        assertEquals("green leaves", Concept.FREE.promptWith("green leaves"))
+        assertEquals(Concept.NEON.prompt, Concept.NEON.promptWith("  "))
+        assertEquals("green leaves. ${Concept.NEON.prompt}", Concept.NEON.promptWith(" green leaves "))
     }
 
     @Test
     fun savedConcept_isFoundByTitle() {
-        assertEquals(Concept.NEON, Concept.fromTitle("Neon Işıklar"))
-        assertEquals(Concept.FREE, Concept.fromTitle(null))
+        assertEquals(Concept.NEON, Concept.fromTitle("Neon gece"))
+        assertEquals(Concept.STRAWBERRY, Concept.fromTitle("kaldırılmış konsept"))
+    }
+
+    @Test
+    fun library_showsConceptsUntilDesignsArrive() {
+        assertEquals(Concept.entries.size, LibraryState().posters.size)
+        val design = Design("1", "Yaz", "Kafe", "/v1/images/1", true)
+        assertEquals(listOf(design), LibraryState(listOf(design)).posters.map { it.design })
     }
 
     @Test

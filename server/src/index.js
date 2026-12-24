@@ -113,7 +113,9 @@ async function createGeneration(request, env) {
   const user = await authenticate(request, env);
   if (Number(request.headers.get("Content-Length") ?? 0) > MAX_IMAGE_BYTES) throw new ApiError(413, "image_too_large");
   const input = readInput(await readForm(request));
-  const design = input.designId ? await designForGeneration(user, env, input.designId) : null;
+  const design = input.designId ? await designForGeneration(user, env, input.designId)
+    // Uygulamanın içindeki hazır tasarımlar referans görselini kendisi gönderir
+    : input.reference ? { id: null, prompt: "", image: input.reference } : null;
 
   const day = today();
   const credits = await spendCredit(user, env, day);
@@ -132,17 +134,19 @@ function readInput(form) {
   const mode = form.get("mode");
   const prompt = form.get("prompt");
   const designId = form.get("design_id");
+  const reference = form.get("reference");
   const changeLevel = Number(form.get("change_level") ?? NaN);
 
   const valid = image instanceof File && image.size > 0
     && (mode === "background" || mode === "restyle")
     && typeof prompt === "string" && prompt.length <= MAX_PROMPT_LENGTH
     // Referans tasarımla üretimde açıklama isteğe bağlıdır
+    && (reference === null || (reference instanceof File && reference.size > 0 && mode === "background" && !designId))
     && (designId ? mode === "background" : prompt.trim() !== "")
     && changeLevel >= 0 && changeLevel <= 100;
   if (!valid) throw new ApiError(400, "bad_request");
-  if (image.size > MAX_IMAGE_BYTES) throw new ApiError(413, "image_too_large");
-  return { image, mode, prompt: prompt.trim(), designId, change: changeLevel / 100 };
+  if (image.size + (reference?.size ?? 0) > MAX_IMAGE_BYTES) throw new ApiError(413, "image_too_large");
+  return { image, mode, prompt: prompt.trim(), designId, reference, change: changeLevel / 100 };
 }
 
 /** Fotoğrafı baştan çizer; görsel aynı cevapta döner. */

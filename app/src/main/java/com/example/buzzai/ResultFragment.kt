@@ -18,7 +18,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
-import androidx.fragment.app.Fragment
+import androidx.core.os.bundleOf
+import androidx.lifecycle.ViewModelProvider
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.example.buzzai.databinding.FragmentResultBinding
@@ -29,7 +31,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-class ResultFragment : Fragment() {
+/** Biten görsel veya video: karşılaştır, düzenle, indir, paylaş, sil. */
+class ResultFragment : PageFragment() {
 
     private var _binding: FragmentResultBinding? = null
     private val binding get() = _binding!!
@@ -56,6 +59,11 @@ class ResultFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        imageUrl?.let { takeColorsFrom(it) }
+        binding.topBar.tvBarTitle.text = if (isVideo) "Videon" else "Tasarımın"
+        binding.topBar.btnAction.isVisible = true
+        binding.topBar.btnAction.setOnClickListener { confirmDelete() }
+
         if (isVideo) {
             // Dosyadan okur; sessizdir ve başa sararak oynar
             binding.compareView.isVisible = false
@@ -74,7 +82,7 @@ class ResultFragment : Fragment() {
         binding.btnDesign.isVisible = url != null && ImageStore.existingFile(url) != null &&
             !ImageStore.isDesign(url) && !isVideo
         binding.btnDesign.setOnClickListener {
-            openOnTop(DesignFragment().apply { arguments = Bundle().apply { putString("imageUrl", url) } })
+            openOnTop(DesignFragment().apply { arguments = bundleOf("imageUrl" to url) })
         }
 
         binding.btnDownload.setOnClickListener {
@@ -93,6 +101,22 @@ class ResultFragment : Fragment() {
         if (isVideo) binding.videoView.start()
     }
 
+    private fun confirmDelete() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(if (isVideo) "Video silinsin mi?" else "Tasarım silinsin mi?")
+            .setMessage("Uygulamadan kalıcı olarak silinir. Galeriye indirdiğin kopya durur.")
+            .setPositiveButton("Sil") { _, _ -> delete() }
+            .setNegativeButton("Vazgeç", null)
+            .show()
+    }
+
+    private fun delete() {
+        val uri = imageUrl ?: return
+        ImageStore(requireContext()).delete(uri)
+        ViewModelProvider(requireActivity())[StudioViewModel::class.java].forgetResult(uri)
+        parentFragmentManager.popBackStack()
+    }
+
     private fun needsStoragePermission() = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
         ContextCompat.checkSelfPermission(
             requireContext(), Manifest.permission.WRITE_EXTERNAL_STORAGE
@@ -100,7 +124,7 @@ class ResultFragment : Fragment() {
 
     private fun withImageFile(action: (File) -> Unit) {
         val file = imageUrl?.let { ImageStore.existingFile(it) }
-        if (file != null) action(file) else toast(if (isVideo) "Video bulunamadı!" else "Görsel bulunamadı!")
+        if (file != null) action(file) else toast(if (isVideo) "Video bulunamadı." else "Görsel bulunamadı.")
     }
 
     private fun saveToGallery(file: File) {
@@ -108,7 +132,7 @@ class ResultFragment : Fragment() {
         lifecycleScope.launch {
             val message = try {
                 withContext(Dispatchers.IO) { copyToGallery(appContext, file) }
-                if (isVideo) "Video galeriye kaydedildi! 🎬" else "Görsel galeriye kaydedildi! 📸"
+                if (isVideo) "Video galeriye kaydedildi." else "Görsel galeriye kaydedildi."
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -166,5 +190,9 @@ class ResultFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        fun of(uri: String) = ResultFragment().apply { arguments = bundleOf("imageUrl" to uri) }
     }
 }

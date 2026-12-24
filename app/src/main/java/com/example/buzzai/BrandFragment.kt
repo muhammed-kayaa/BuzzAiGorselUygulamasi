@@ -13,7 +13,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
-import androidx.fragment.app.Fragment
+import androidx.core.os.bundleOf
+import com.google.android.material.chip.Chip
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -22,8 +23,8 @@ import com.bumptech.glide.Glide
 import com.example.buzzai.databinding.FragmentBrandBinding
 import kotlinx.coroutines.launch
 
-/** İşletme Bilgilerim: logo, ad, iletişim ve marka rengi. Yazdıkça kaydeder. */
-class BrandFragment : Fragment() {
+/** İşletme bilgileri: logo, ad, sektör, iletişim ve marka rengi. Yazdıkça kaydeder. İlk açılışta karşılama olarak da gösterilir. */
+class BrandFragment : PageFragment() {
 
     private var _binding: FragmentBrandBinding? = null
     private val binding get() = _binding!!
@@ -48,11 +49,30 @@ class BrandFragment : Fragment() {
         binding.cardLogo.setOnClickListener(pick)
         binding.btnRemoveLogo.setOnClickListener { viewModel.removeLogo() }
         binding.btnDone.setOnClickListener { parentFragmentManager.popBackStack() }
+        binding.btnSkip.setOnClickListener { parentFragmentManager.popBackStack() }
+
+        val isWelcome = arguments?.getBoolean(ARG_WELCOME) == true
+        if (isWelcome) viewModel.welcomed()
+        binding.topBar.root.isVisible = !isWelcome
+        binding.topBar.tvBarTitle.text = "İşletme bilgilerim"
+        binding.tvWelcome.isVisible = isWelcome
+        binding.tvIntro.text = if (isWelcome) "İşletmeni bir kez tanıt, logon ve bilgilerin bütün tasarımlarına kendiliğinden eklensin."
+        else "Bütün tasarımlarına kendiliğinden eklenir."
+        binding.btnDone.text = if (isWelcome) "Vitrine geç" else "Tamam"
+        binding.btnSkip.isVisible = isWelcome
 
         val brand = viewModel.brand.value
         bind(binding.etBrandName, brand.name, viewModel::setName)
         bind(binding.etPhone, brand.phone, viewModel::setPhone)
         bind(binding.etInstagram, brand.instagram, viewModel::setInstagram)
+        SECTORS.forEach { sector ->
+            val chip = layoutInflater.inflate(R.layout.item_chip, binding.chipGroupSector, false) as Chip
+            chip.id = View.generateViewId()
+            chip.text = sector
+            chip.isChecked = sector == brand.sector
+            chip.setOnClickListener { viewModel.setSector(if (chip.isChecked) sector else "") }
+            binding.chipGroupSector.addView(chip)
+        }
         COLORS.forEach { (color, name) -> binding.layoutColors.addView(swatch(color, name)) }
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -69,6 +89,7 @@ class BrandFragment : Fragment() {
     }
 
     private fun render(brand: BrandKit) {
+        setColors(PageColors.from(brand.color))
         binding.tvLogoHint.isVisible = brand.logo == null
         binding.btnRemoveLogo.isVisible = brand.logo != null
         if (brand.logo == null) Glide.with(this).clear(binding.ivLogo) else Glide.with(this).load(brand.logo).into(binding.ivLogo)
@@ -90,15 +111,20 @@ class BrandFragment : Fragment() {
     private fun circle(color: Int, selected: Boolean) = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
         setColor(color)
-        setStroke(dp(if (selected) 4 else 1), if (selected) 0xFFFFFFFF.toInt() else 0xFF52525B.toInt())
+        setStroke(dp(if (selected) 4 else 1), if (selected) this@BrandFragment.colors.ink else 0x33000000)
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroyView() { super.onDestroyView(); _binding = null }
 
-    private companion object {
-        val COLORS = listOf(
+    companion object {
+        private const val ARG_WELCOME = "welcome"
+
+        fun welcome() = BrandFragment().apply { arguments = bundleOf(ARG_WELCOME to true) }
+
+        private val SECTORS = listOf("Kafe", "Restoran", "Pastane", "Kuaför", "Butik", "Kozmetik", "Takı", "Elektronik", "Emlak")
+        private val COLORS = listOf(
             BrandKit.DEFAULT_COLOR to "Mor",
             0xFFDC2626.toInt() to "Kırmızı",
             0xFFF97316.toInt() to "Turuncu",

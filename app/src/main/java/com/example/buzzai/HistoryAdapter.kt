@@ -7,41 +7,29 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.example.buzzai.databinding.ItemHistoryBinding
 
-class HistoryAdapter(
-    private var items: List<String>,
-    private val onItemClick: (String) -> Unit // Tıklanma olayını dışarı aktarmak için eklendi
-) : RecyclerView.Adapter<HistoryAdapter.HistoryViewHolder>() {
+class HistoryAdapter(private val onItemClick: (String) -> Unit) : RecyclerView.Adapter<HistoryAdapter.HistoryViewHolder>() {
 
-    inner class HistoryViewHolder(private val binding: ItemHistoryBinding) : RecyclerView.ViewHolder(binding.root) {
-        fun bind(url: String) {
-            Glide.with(binding.ivHistoryItem.context)
-                .load(url)
-                .centerCrop()
-                .into(binding.ivHistoryItem)
+    private var items: List<String> = emptyList()
 
-            binding.tvVideoBadge.isVisible = ImageStore.isVideo(url)
-
-            // Resme Tıklandığında çalışacak kod
-            binding.root.setOnClickListener {
-                onItemClick(url)
-            }
-        }
-    }
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): HistoryViewHolder {
-        val inflater = LayoutInflater.from(parent.context)
-        val binding = ItemHistoryBinding.inflate(inflater, parent, false)
-        return HistoryViewHolder(binding)
-    }
-
-    override fun onBindViewHolder(holder: HistoryViewHolder, position: Int) {
-        holder.bind(items[position])
-    }
-
-    override fun getItemCount(): Int = items.size
-
-    fun submitList(newItems: List<String>) {
+    fun submit(newItems: List<String>) {
+        if (newItems == items) return
         items = newItems
         notifyDataSetChanged()
     }
+
+    class HistoryViewHolder(val binding: ItemHistoryBinding) : RecyclerView.ViewHolder(binding.root)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+        HistoryViewHolder(ItemHistoryBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+    override fun onBindViewHolder(holder: HistoryViewHolder, position: Int) {
+        val uri = items[position]
+        val isVideo = ImageStore.isVideo(uri)
+        Glide.with(holder.binding.ivHistoryItem).load(uri).centerCrop().into(holder.binding.ivHistoryItem)
+        holder.binding.ivVideoBadge.isVisible = isVideo
+        holder.binding.root.contentDescription = if (isVideo) "Video ${position + 1}" else "Tasarım ${position + 1}"
+        holder.binding.root.setOnClickListener { onItemClick(uri) }
+    }
+
+    override fun getItemCount() = items.size
 }

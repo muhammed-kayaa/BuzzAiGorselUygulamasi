@@ -67,6 +67,13 @@ class ImageStore(private val context: Context) {
 
     fun addToHistory(uri: String) = writeHistory(listOf(uri) + readHistory())
 
+    /** Görseli veya videoyu, varsa "önce" fotoğrafıyla birlikte kalıcı olarak siler. */
+    fun delete(uri: String) {
+        beforeOf(uri)?.delete()
+        existingFile(uri)?.delete()
+        writeHistory(readHistory() - uri)
+    }
+
     /** Kullanılmayan eski ham fotoğrafları siler. */
     fun deleteInputsExcept(keepUri: String?) {
         val keep = keepUri?.let { existingFile(it) }

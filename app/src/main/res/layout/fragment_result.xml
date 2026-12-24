@@ -1,125 +1,102 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#09090B"
-    android:padding="16dp">
+    android:orientation="vertical">
+
+    <include
+        android:id="@+id/topBar"
+        layout="@layout/top_bar" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginHorizontal="20dp"
+        android:layout_weight="1">
+
+        <com.example.buzzai.CompareView
+            android:id="@+id/compareView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <ImageView
+                android:id="@+id/resultImageView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Üretilen görsel"
+                android:scaleType="fitCenter" />
+
+            <ImageView
+                android:id="@+id/beforeImageView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Orijinal fotoğraf"
+                android:scaleType="fitCenter" />
+        </com.example.buzzai.CompareView>
+
+        <VideoView
+            android:id="@+id/videoView"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:contentDescription="Üretilen video"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:gravity="center_horizontal">
-
-        <androidx.cardview.widget.CardView
-            android:layout_width="match_parent"
-            android:layout_height="450dp"
-            android:layout_marginBottom="12dp"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:cardBackgroundColor="#111111">
-
-            <com.example.buzzai.CompareView
-                android:id="@+id/compareView"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent">
-
-                <ImageView
-                    android:id="@+id/resultImageView"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="Üretilen görsel"
-                    android:scaleType="fitCenter" />
-
-                <ImageView
-                    android:id="@+id/beforeImageView"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="Orijinal fotoğraf"
-                    android:scaleType="fitCenter" />
-            </com.example.buzzai.CompareView>
-
-            <VideoView
-                android:id="@+id/videoView"
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:layout_gravity="center"
-                android:contentDescription="Üretilen video"
-                android:visibility="gone" />
-        </androidx.cardview.widget.CardView>
+        android:paddingHorizontal="20dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="16dp">
 
         <TextView
             android:id="@+id/tvCompareHint"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:text="Karşılaştırmak için çizgiyi sağa sola kaydır"
-            android:textColor="#A1A1AA"
-            android:textSize="13sp"
+            android:layout_marginBottom="12dp"
+            android:gravity="center"
+            android:text="Öncesini görmek için çizgiyi kaydır"
+            android:textSize="14sp"
             android:visibility="gone" />
 
         <Button
             android:id="@+id/btnDesign"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginHorizontal="8dp"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:backgroundTint="#A855F7"
-            android:text="Yazı, Fiyat ve Logo Ekle"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:cornerRadius="14dp"
-            app:icon="@android:drawable/ic_menu_edit"
-            app:iconTint="#FFFFFF" />
+            android:text="Yazı, fiyat ve logo ekle"
+            app:icon="@drawable/ic_text"
+            app:iconGravity="textStart" />
 
-        <!-- YAN YANA İNDİR VE PAYLAŞ BUTONLARI -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:weightSum="2"
-            android:layout_marginHorizontal="8dp">
+            android:baselineAligned="false"
+            android:orientation="horizontal">
 
             <Button
                 android:id="@+id/btnDownload"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
+                android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
-                android:backgroundTint="#16161D"
+                android:layout_weight="1"
+                android:tag="soft"
                 android:text="İndir"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                app:cornerRadius="14dp"
-                app:icon="@android:drawable/stat_sys_download"
-                app:iconTint="#FFFFFF" />
+                app:icon="@drawable/ic_download"
+                app:iconGravity="textStart" />
 
             <Button
                 android:id="@+id/btnShare"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="8dp"
-                android:backgroundTint="#A855F7"
+                android:tag="soft"
                 android:text="Paylaş"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                app:cornerRadius="14dp"
-                app:icon="@android:drawable/ic_menu_share"
-                app:iconTint="#FFFFFF" />
+                app:icon="@drawable/ic_share"
+                app:iconGravity="textStart" />
         </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="60dp" />
-
     </LinearLayout>
-
-</ScrollView>
+</LinearLayout>

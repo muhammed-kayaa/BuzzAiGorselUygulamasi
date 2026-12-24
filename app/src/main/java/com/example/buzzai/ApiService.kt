@@ -34,7 +34,8 @@ interface ApiService {
         @Part("mode") mode: RequestBody,
         @Part("prompt") prompt: RequestBody,
         @Part("change_level") changeLevel: RequestBody,
-        @Part("design_id") designId: RequestBody?
+        @Part("design_id") designId: RequestBody?,
+        @Part reference: MultipartBody.Part?
     ): Response<ResponseBody>
 
     /** 200: görsel hazır, 202: hâlâ işleniyor. */

@@ -1,79 +1,66 @@
 package com.example.buzzai
 
-/** Üretimin fotoğrafa nasıl davranacağı. */
-enum class GenerationMode(val apiName: String, val description: String) {
-    /** Fotoğraftaki ürün/kişi kalır, arka plan ve ışık değişir. */
-    BACKGROUND("background", "Ürünün korunur, arka plan ve ışık değişir"),
-    /** Fotoğrafın tamamı yeni tarzda yeniden çizilir. */
-    RESTYLE("restyle", "Fotoğrafın tamamı bu tarzda yeniden çizilir")
-}
+import androidx.annotation.DrawableRes
+import androidx.annotation.RawRes
 
 /**
- * Hazır konseptler. BACKGROUND metinleri yalnızca ortamı ve ışığı anlatmalı;
- * ürün adı yazılırsa yapay zeka kullanıcının ürününü ona benzetir.
+ * Uygulamanın içinde gelen hazır tasarımlar; ajans panelden tasarım yayınlayana kadar vitrini doldurur.
+ * Metinler yalnızca ortamı ve ışığı anlatmalı; ürün adı yazılırsa yapay zeka kullanıcının ürününü ona benzetir.
  */
-enum class Concept(val title: String, val mode: GenerationMode, val prompt: String) {
-    FREE(
-        "Serbest Üretim", GenerationMode.BACKGROUND,
-        "Clean professional photo studio, seamless neutral backdrop, soft diffused commercial lighting"
+enum class Concept(
+    val title: String,
+    val sector: String,
+    @param:DrawableRes val poster: Int,
+    /** Yapay zekaya örnek olarak gönderilen ürünsüz hali. */
+    @param:RawRes val background: Int,
+    val prompt: String
+) {
+    STRAWBERRY(
+        "Çilek yağmuru", "Kafe", R.drawable.vitrin_cilek, R.raw.arka_cilek,
+        "Fresh strawberries and red droplets floating in mid-air, soft blurred pale pink flower wall, bright warm daylight"
     ),
-    MOTION(
-        "Motion Control", GenerationMode.BACKGROUND,
-        "Concert stage with streaks of motion-blurred neon light, light haze, energetic atmosphere"
+    WINGS(
+        "Kanatlı lezzet", "Kafe", R.drawable.vitrin_kanat, R.raw.arka_kanat,
+        "Large glowing white and coral feather wings spread open, warm golden light rays from above, marble floor, floating sparks"
     ),
-    CINEMATIC(
-        "Cinematic Render", GenerationMode.BACKGROUND,
-        "Rainy city street at night, wet asphalt reflections, moody cinematic lighting, shallow depth of field"
+    COFFEE(
+        "Kahve fırtınası", "Kafe", R.drawable.vitrin_kahve, R.raw.arka_kahve,
+        "Roasted coffee beans swirling through the air, caramel brown backdrop, warm spotlight, fine dust particles"
     ),
     NEON(
-        "Neon Işıklar", GenerationMode.BACKGROUND,
-        "Dark room with vibrant pink and purple neon tubes, glossy reflective floor, cyberpunk club atmosphere"
+        "Neon gece", "Elektronik", R.drawable.vitrin_neon, R.raw.arka_neon,
+        "Gravel rooftop at night, purple neon city skyline behind, spotlight from above, magenta and violet glow"
     ),
-    MARBLE(
-        "Lüks Mermer", GenerationMode.BACKGROUND,
-        "Premium white marble surface with subtle grey veins, soft natural window light, luxurious minimal interior"
+    CLOUDS(
+        "Bulutların üstünde", "Kozmetik", R.drawable.vitrin_bulut, R.raw.arka_bulut,
+        "Soft white clouds in a pastel blue sky, large pale full moon behind, floating pearls, dreamy diffused light"
     ),
-    WOOD(
-        "Ahşap Zemin", GenerationMode.BACKGROUND,
-        "Rustic wooden table, warm sunlight filtering through a window, cozy softly blurred room"
-    ),
-    SPLASH(
-        "Dinamik Sıçrama", GenerationMode.BACKGROUND,
-        "Vibrant pink and red backdrop with frozen splashes of water and droplets suspended in the air, bright commercial studio lighting"
-    ),
-    PODIUM(
-        "Fütüristik Podyum", GenerationMode.BACKGROUND,
-        "Sleek metallic podium on a futuristic city rooftop at night, glowing neon skyline, high-end commercial lighting"
-    ),
-    MAGIC(
-        "Sihirli Ürün Çekimi", GenerationMode.BACKGROUND,
-        "Warm interior with golden light rays, floating glowing feathers and sparkling particles in the air, magical atmosphere"
-    ),
-    CYBERPUNK(
-        "Cyberpunk Avatar", GenerationMode.RESTYLE,
-        "Cyberpunk style character portrait, neon pink and blue city lights in the background, futuristic attire, highly detailed"
-    ),
-    ANIME(
-        "Anime Karakter", GenerationMode.RESTYLE,
-        "Portrait in anime film style, vibrant colors, beautiful sky background, highly detailed illustration"
-    ),
-    LINKEDIN(
-        "LinkedIn Profil", GenerationMode.BACKGROUND,
-        "Bright modern office, softly blurred background, soft professional studio lighting"
+    SILK(
+        "İpek rüzgârı", "Takı", R.drawable.vitrin_ipek, R.raw.arka_ipek,
+        "Emerald green silk fabric flowing in the wind, round green stone pedestal with gold trim, thin golden ring, elegant spotlight"
     );
 
-    /** Kullanıcının kendi açıklaması öne yazılır; serbest üretimde tek başına yeter. */
-    fun promptWith(note: String): String {
-        val extra = note.trim()
-        return when {
-            extra.isEmpty() -> prompt
-            this == FREE -> extra
-            else -> "$extra. $prompt"
-        }
-    }
+    /** Kullanıcının kendi açıklaması öne yazılır. */
+    fun promptWith(note: String): String = note.trim().let { if (it.isEmpty()) prompt else "$it. $prompt" }
 
     companion object {
-        fun fromTitle(title: String?) = entries.firstOrNull { it.title == title } ?: FREE
+        fun fromTitle(title: String?) = entries.firstOrNull { it.title == title } ?: STRAWBERRY
+    }
+}
+
+/** Vitrindeki bir afiş: ajansın yayınladığı tasarım veya hazır tasarım. */
+data class Poster(
+    val title: String,
+    val sector: String,
+    /** Glide'ın açabildiği adres veya kaynak numarası. */
+    val image: Any,
+    val available: Boolean = true,
+    val design: Design? = null,
+    val concept: Concept? = null
+) {
+    companion object {
+        fun of(design: Design) = Poster(design.title, design.sector, design.imageUrl, design.available, design = design)
+        fun of(concept: Concept) = Poster(concept.title, concept.sector, concept.poster, concept = concept)
     }
 }
 

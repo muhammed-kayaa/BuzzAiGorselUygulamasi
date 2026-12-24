@@ -3,15 +3,19 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#09090B"
     android:orientation="vertical">
+
+    <include
+        android:id="@+id/topBar"
+        layout="@layout/top_bar" />
 
     <!-- Yazarken sonuç hep görünsün diye önizleme yukarıda sabit durur -->
     <ImageView
         android:id="@+id/ivPreview"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_margin="12dp"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="12dp"
         android:layout_weight="1"
         android:contentDescription="Tasarım önizlemesi"
         android:scaleType="fitCenter" />
@@ -61,7 +65,7 @@
                         style="@style/StudioChip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Yeni Ürün" />
+                        android:text="Yeni ürün" />
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipSignature"
                         style="@style/StudioChip"
@@ -138,41 +142,25 @@
                 android:id="@+id/btnBrand"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:backgroundTint="#16161D"
-                android:minHeight="52dp"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                app:cornerRadius="12dp" />
+                android:tag="soft"
+                android:layout_marginTop="4dp" />
 
             <Button
                 android:id="@+id/btnFinish"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:backgroundTint="#A855F7"
-                android:minHeight="52dp"
-                android:text="Görsel Olarak Bitir"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                app:cornerRadius="12dp" />
+                android:text="Tasarımı bitir" />
 
             <Button
                 android:id="@+id/btnVideo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:tag="soft"
                 android:layout_marginTop="8dp"
-                android:backgroundTint="#16161D"
-                android:minHeight="52dp"
-                android:text="Hareketli Video Yap"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                app:cornerRadius="12dp"
-                app:icon="@android:drawable/ic_media_play"
-                app:iconGravity="textStart"
-                app:iconTint="#C084FC" />
+                android:text="Hareketli video yap"
+                app:icon="@drawable/ic_play"
+                app:iconGravity="textStart" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

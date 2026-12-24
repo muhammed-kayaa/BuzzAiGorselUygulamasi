@@ -8,7 +8,6 @@ import android.widget.EditText
 import android.widget.Toast
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
-import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -19,7 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /** Görsele kampanya yazısı, fiyat ve işletme kimliği ekler. Kredi harcamaz. */
-class DesignFragment : Fragment() {
+class DesignFragment : PageFragment() {
 
     private var _binding: FragmentDesignBinding? = null
     private val binding get() = _binding!!
@@ -42,6 +41,9 @@ class DesignFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        binding.topBar.tvBarTitle.text = "Yazı ve logo"
+        takeColorsFrom(imageUrl)
 
         templateChips.forEach { (chipId, template) ->
             view.findViewById<View>(chipId).setOnClickListener { viewModel.edit { it.copy(template = template) } }
@@ -74,11 +76,11 @@ class DesignFragment : Fragment() {
                 launch {
                     viewModel.isSaving.collect {
                         binding.btnFinish.isEnabled = !it
-                        binding.btnFinish.text = if (it) "Kaydediliyor…" else "Görsel Olarak Bitir"
+                        binding.btnFinish.text = if (it) "Kaydediliyor" else "Tasarımı bitir"
                     }
                 }
                 launch {
-                    viewModel.saved.collect { openOnTop(ResultFragment().apply { arguments = Bundle().apply { putString("imageUrl", it) } }) }
+                    viewModel.saved.collect { openOnTop(ResultFragment.of(it)) }
                 }
                 launch { viewModel.errors.collect { Toast.makeText(requireContext(), it, Toast.LENGTH_LONG).show() } }
             }

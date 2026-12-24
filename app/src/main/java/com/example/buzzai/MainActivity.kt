@@ -1,141 +1,139 @@
 package com.example.buzzai
 
+import android.animation.ValueAnimator
 import android.graphics.Color
-import android.graphics.PorterDuff
 import android.os.Bundle
-import android.widget.ImageView
-import android.widget.LinearLayout
+import android.view.View
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updateLayoutParams
 import androidx.core.view.isVisible
-import android.view.ViewGroup
-import android.view.View
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.example.buzzai.databinding.ActivityMainBinding
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
-    private var selectedNavItemId: Int = R.id.custom_nav_home
+    private lateinit var binding: ActivityMainBinding
+    private val studio by lazy { ViewModelProvider(this)[StudioViewModel::class.java] }
+
+    private var selectedTab = R.id.navHome
+    private var shownColors = PageColors.DEFAULT
+    private var colorAnimation: ValueAnimator? = null
+    private var pageHasNavigation = true
+    private var isTyping = false
+
+    private val tabs: Map<TextView, () -> Fragment> by lazy {
+        mapOf(
+            binding.navHome to { HomeFragment() },
+            binding.navHistory to { HistoryFragment() },
+            binding.navProfile to { ProfileFragment() }
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Zemin hep açık renk olduğu için sistem simgeleri hep koyu
+        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(bars, bars)
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-
-            // Yazarken alt menü yer kaplamasın
-            val typing = insets.isVisible(WindowInsetsCompat.Type.ime())
-            findViewById<View>(R.id.bottomNav).isVisible = !typing
-            findViewById<View>(R.id.fragment_container).updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = if (typing) 0 else resources.getDimensionPixelSize(R.dimen.bottom_nav_space)
-            }
+        ViewCompat.setOnApplyWindowInsetsListener(binding.main) { view, insets ->
+            val edges = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
+            )
+            view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
+            isTyping = insets.isVisible(WindowInsetsCompat.Type.ime())
+            updateBars()
             insets
         }
 
-        setupCustomNavigation()
-
         // Ekran dönünce seçili sekme unutulmasın
-        selectedNavItemId = savedInstanceState?.getInt(KEY_SELECTED_NAV, selectedNavItemId) ?: selectedNavItemId
-        updateNavigationUI(selectedNavItemId)
+        selectedTab = savedInstanceState?.getInt(KEY_SELECTED_TAB) ?: selectedTab
+        tabs.keys.forEach { tab -> tab.setOnClickListener { openTab(tab.id) } }
+        binding.tvStudioStrip.setOnClickListener {
+            supportFragmentManager.fragments.last { !it.isHidden }.openOnTop(StudioFragment())
+        }
+        markTab()
         if (savedInstanceState == null) {
-            loadFragment(HomeFragment())
+            supportFragmentManager.beginTransaction().replace(R.id.fragment_container, HomeFragment()).commitNow()
+            val brand = ViewModelProvider(this)[BrandViewModel::class.java]
+            if (brand.shouldWelcome()) supportFragmentManager.fragments.last().openOnTop(BrandFragment.welcome())
         }
 
-        // Üretim sonucu hangi sekmede olursa olsun gösterilsin
-        val studio = ViewModelProvider(this)[StudioViewModel::class.java]
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                studio.messages.collect { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() }
+                // Üretim sonucu hangi sayfada olursa olsun haber verilsin
+                launch { studio.messages.collect { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() } }
+                launch { studio.state.collect { updateBars() } }
             }
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putInt(KEY_SELECTED_NAV, selectedNavItemId)
+        outState.putInt(KEY_SELECTED_TAB, selectedTab)
     }
 
-    private fun setupCustomNavigation() {
-        findViewById<LinearLayout>(R.id.custom_nav_home).setOnClickListener { onNavItemClicked(it.id, HomeFragment()) }
-        findViewById<LinearLayout>(R.id.custom_nav_store).setOnClickListener { onNavItemClicked(it.id, StoreFragment()) }
-        findViewById<LinearLayout>(R.id.custom_nav_create).setOnClickListener { onNavItemClicked(it.id, StudioFragment()) }
-        // BURASI DEĞİŞTİ: Artık HistoryFragment'ı açıyor
-        findViewById<LinearLayout>(R.id.custom_nav_history).setOnClickListener { onNavItemClicked(it.id, HistoryFragment()) }
-        findViewById<LinearLayout>(R.id.custom_nav_profile).setOnClickListener { onNavItemClicked(it.id, ProfileFragment()) }
-    }
-
-    private fun onNavItemClicked(clickedViewId: Int, fragment: Fragment) {
-        if (selectedNavItemId == clickedViewId) return
-
-        selectedNavItemId = clickedViewId
-        updateNavigationUI(selectedNavItemId)
-        loadFragment(fragment)
-    }
-
-    private fun updateNavigationUI(selectedId: Int) {
-        val activeColor = Color.parseColor("#FFFFFF")
-        val inactiveColor = Color.parseColor("#7A7A8C")
-        val createIconColor = Color.parseColor("#FFFFFF")
-
-        resetAllNavItems(inactiveColor, createIconColor)
-
-        when (selectedId) {
-            R.id.custom_nav_home -> highlightItem(R.id.custom_nav_home, R.id.iv_nav_home, R.id.tv_nav_home, activeColor)
-            R.id.custom_nav_store -> highlightItem(R.id.custom_nav_store, R.id.iv_nav_store, R.id.tv_nav_store, activeColor)
-            R.id.custom_nav_create -> {
-                findViewById<ImageView>(R.id.iv_nav_create).setColorFilter(activeColor, PorterDuff.Mode.SRC_IN)
-            }
-            R.id.custom_nav_history -> highlightItem(R.id.custom_nav_history, R.id.iv_nav_history, R.id.tv_nav_history, activeColor)
-            R.id.custom_nav_profile -> highlightItem(R.id.custom_nav_profile, R.id.iv_nav_profile, R.id.tv_nav_profile, activeColor)
-        }
-    }
-
-    private fun resetAllNavItems(inactiveColor: Int, createIconColor: Int) {
-        val layouts = listOf(R.id.custom_nav_home, R.id.custom_nav_store, R.id.custom_nav_history, R.id.custom_nav_profile)
-        val icons = listOf(R.id.iv_nav_home, R.id.iv_nav_store, R.id.iv_nav_history, R.id.iv_nav_profile)
-        val texts = listOf(R.id.tv_nav_home, R.id.tv_nav_store, R.id.tv_nav_history, R.id.tv_nav_profile)
-
-        for (i in icons.indices) {
-            findViewById<LinearLayout>(layouts[i]).background = null
-            findViewById<ImageView>(icons[i]).setColorFilter(inactiveColor, PorterDuff.Mode.SRC_IN)
-            findViewById<TextView>(texts[i]).setTextColor(inactiveColor)
-        }
-
-        findViewById<LinearLayout>(R.id.custom_nav_create).background = null
-        findViewById<ImageView>(R.id.iv_nav_create).setColorFilter(createIconColor, PorterDuff.Mode.SRC_IN)
-    }
-
-    private fun highlightItem(layoutId: Int, ivId: Int, tvId: Int, color: Int) {
-        findViewById<LinearLayout>(layoutId).background = ContextCompat.getDrawable(this, R.drawable.nav_item_selected_bg)
-        findViewById<ImageView>(ivId).setColorFilter(color, PorterDuff.Mode.SRC_IN)
-        findViewById<TextView>(tvId).setTextColor(color)
-    }
-
-    private fun loadFragment(fragment: Fragment) {
-        // Açık kalan tam boy görsel sayfası yeni sekmenin altında kalmasın
+    fun openTab(id: Int) {
+        if (selectedTab == id && supportFragmentManager.backStackEntryCount == 0) return
+        selectedTab = id
+        markTab()
+        // Üstte açılan sayfalar yeni sekmenin altında kalmasın
         supportFragmentManager.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
         supportFragmentManager.beginTransaction()
-            .replace(R.id.fragment_container, fragment)
+            .replace(R.id.fragment_container, tabs.entries.first { it.key.id == id }.value())
             .commit()
     }
 
-    fun simulateNavigationClick(customNavViewId: Int) {
-        findViewById<LinearLayout>(customNavViewId)?.performClick()
+    private fun markTab() = tabs.keys.forEach { 
+        it.isSelected = it.id == selectedTab
+        it.alpha = if (it.isSelected) 1f else 0.75f
+    }
+
+    /** Görünen sayfa rengini ve menüsünü bildirir. */
+    fun showPage(colors: PageColors, showsNavigation: Boolean, animate: Boolean) {
+        pageHasNavigation = showsNavigation
+        updateBars()
+
+        colorAnimation?.cancel()
+        val from = shownColors
+        if (!animate || from == colors) return paint(colors)
+        colorAnimation = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 250
+            addUpdateListener { paint(from.blend(colors, it.animatedFraction)) }
+            start()
+        }
+    }
+
+    private fun paint(colors: PageColors) {
+        shownColors = colors
+        binding.main.setBackgroundColor(colors.background)
+        colors.paint(binding.tvStudioStrip)
+        colors.paint(binding.bottomNav)
+    }
+
+    private fun updateBars() {
+        val hasBars = pageHasNavigation && !isTyping
+        binding.bottomNav.isVisible = hasBars
+
+        val state = studio.state.value
+        val unfinished = state.isGenerating || (state.inputUri != null && state.resultUri == null)
+        binding.tvStudioStrip.isVisible = hasBars && unfinished
+        binding.tvStudioStrip.text = if (state.isGenerating) "${state.generatingTitle} hazırlanıyor" else "${state.title} yarım kaldı, devam et"
     }
 
     private companion object {
-        const val KEY_SELECTED_NAV = "selected_nav"
+        const val KEY_SELECTED_TAB = "selected_tab"
     }
 }
