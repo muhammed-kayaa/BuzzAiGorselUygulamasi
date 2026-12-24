@@ -56,8 +56,8 @@ data class DesignSpec(
  */
 class DesignRenderer(private val source: Bitmap, private val logo: Bitmap?, private val brand: BrandKit, private val spec: DesignSpec) {
 
-    private val width = source.width.toFloat()
-    private val height = source.height.toFloat()
+    val width = source.width.toFloat()
+    val height = source.height.toFloat()
     private val unit = min(width, height) / 100
     private val margin = 6 * unit
 
@@ -69,18 +69,32 @@ class DesignRenderer(private val source: Bitmap, private val logo: Bitmap?, priv
     private val onBrand = textColorOn(brand.color)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    /** Tasarımın parçası; videoda sırayla belirir. */
+    class Layer(val kind: Kind, val centerX: Float, val centerY: Float, val draw: (Canvas) -> Unit) {
+        enum class Kind { LOGO, SHADE, TEXT, BADGE }
+    }
+
+    /** Alttan üste çizim sırasıyla; yazılar yukarıdan aşağıya. Bir kez ölçülür, her karede yeniden kullanılır. */
+    val layers: List<Layer> by lazy {
+        buildList {
+            addTexts()
+            addLogo()
+            if (spec.template.hasBadge) addBadge(DesignSpec.formatDiscount(spec.discount))
+        }
+    }
+
     fun render(): Bitmap {
         val result = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(result)
-        canvas.drawBitmap(source, 0f, 0f, null)
-        drawTexts(canvas)
-        drawLogo(canvas)
-        if (spec.template.hasBadge) drawBadge(canvas, DesignSpec.formatDiscount(spec.discount))
+        drawPhoto(canvas)
+        layers.forEach { it.draw(canvas) }
         return result
     }
 
+    fun drawPhoto(canvas: Canvas) = canvas.drawBitmap(source, 0f, 0f, photoPaint)
+
     /** Yazılar alttan yukarı dizilir; önce ölçülür ki arkasındaki karartma tam otursun. */
-    private fun drawTexts(canvas: Canvas) {
+    private fun MutableList<Layer>.addTexts() {
         val blocks = buildList {
             if (spec.template.hasText && spec.title.isNotBlank()) {
                 spec.template.tag?.let { add(pill(it, 4.2f, struck = null)) }
@@ -98,12 +112,14 @@ class DesignRenderer(private val source: Bitmap, private val logo: Bitmap?, priv
         var y = bottom - blocks.sumOf { it.height.toDouble() }.toFloat() - gap * (blocks.size - 1)
 
         val shadeTop = max(0f, y - 16 * unit)
-        fill.shader = LinearGradient(0f, shadeTop, 0f, y + 6 * unit, Color.TRANSPARENT, 0xB3000000.toInt(), Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, shadeTop, width, height, fill)
-        fill.shader = null
+        val shade = Paint().apply {
+            shader = LinearGradient(0f, shadeTop, 0f, y + 6 * unit, Color.TRANSPARENT, 0xB3000000.toInt(), Shader.TileMode.CLAMP)
+        }
+        add(Layer(Layer.Kind.SHADE, width / 2, height / 2) { it.drawRect(0f, shadeTop, width, height, shade) })
 
         for (block in blocks) {
-            block.draw(canvas, y)
+            val blockTop = y
+            add(Layer(Layer.Kind.TEXT, width / 2, blockTop + block.height / 2) { block.draw(it, blockTop) })
             y += block.height + gap
         }
     }
@@ -157,44 +173,49 @@ class DesignRenderer(private val source: Bitmap, private val logo: Bitmap?, priv
     }
 
     /** Logo her zeminde okunsun diye beyaz kart üstünde; logo yoksa işletme adı yazılır. */
-    private fun drawLogo(canvas: Canvas) {
+    private fun MutableList<Layer>.addLogo() {
         val padding = 1.8f * unit
         if (logo != null) {
             val scale = min(26 * unit / logo.width, 13 * unit / logo.height)
             val box = RectF(margin, top, margin + logo.width * scale + 2 * padding, top + logo.height * scale + 2 * padding)
-            fill.color = 0xF2FFFFFF.toInt()
-            canvas.drawRoundRect(box, 2.5f * unit, 2.5f * unit, fill)
-            box.inset(padding, padding)
-            canvas.drawBitmap(logo, null, box, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+            val inner = RectF(box).apply { inset(padding, padding) }
+            add(Layer(Layer.Kind.LOGO, box.centerX(), box.centerY()) { canvas ->
+                fill.color = 0xF2FFFFFF.toInt()
+                canvas.drawRoundRect(box, 2.5f * unit, 2.5f * unit, fill)
+                canvas.drawBitmap(logo, null, inner, photoPaint)
+            })
         } else if (brand.name.isNotBlank()) {
             val paint = textPaint(4.6f, onBrand, BLACK)
             // Sağ üstteki indirim rozetine değmesin
             val available = width - 2 * margin - 2 * padding - if (spec.template.hasBadge) 30 * unit else 0f
             val name = TextUtils.ellipsize(brand.name.trim(), paint, available, TextUtils.TruncateAt.END).toString()
             val box = RectF(margin, top, margin + paint.measureText(name) + 2 * padding, top + 8 * unit)
-            fill.color = brand.color
-            canvas.drawRoundRect(box, 2 * unit, 2 * unit, fill)
-            canvas.drawText(name, box.left + padding, centered(box.centerY(), paint), paint)
+            add(Layer(Layer.Kind.LOGO, box.centerX(), box.centerY()) { canvas ->
+                fill.color = brand.color
+                canvas.drawRoundRect(box, 2 * unit, 2 * unit, fill)
+                canvas.drawText(name, box.left + padding, centered(box.centerY(), paint), paint)
+            })
         }
     }
 
-    private fun drawBadge(canvas: Canvas, value: String) {
+    private fun MutableList<Layer>.addBadge(value: String) {
         if (value.isEmpty()) return
         val radius = 13 * unit
         val x = width - margin - radius
         val y = top + radius
-        fill.color = brand.color
-        canvas.drawCircle(x, y, radius, fill)
-
         val paint = textPaint(10f, onBrand, BLACK).apply { textAlign = Paint.Align.CENTER }
         paint.textSize *= min(1f, 1.6f * radius / paint.measureText(value))
-        if (value.startsWith("%")) {
-            canvas.drawText(value, x, centered(y - 2 * unit, paint), paint)
-            val small = textPaint(3.6f, onBrand, BLACK).apply { textAlign = Paint.Align.CENTER }
-            canvas.drawText("İNDİRİM", x, centered(y + 5.5f * unit, small), small)
-        } else {
-            canvas.drawText(value, x, centered(y, paint), paint)
-        }
+        val small = textPaint(3.6f, onBrand, BLACK).apply { textAlign = Paint.Align.CENTER }
+        add(Layer(Layer.Kind.BADGE, x, y) { canvas ->
+            fill.color = brand.color
+            canvas.drawCircle(x, y, radius, fill)
+            if (value.startsWith("%")) {
+                canvas.drawText(value, x, centered(y - 2 * unit, paint), paint)
+                canvas.drawText("İNDİRİM", x, centered(y + 5.5f * unit, small), small)
+            } else {
+                canvas.drawText(value, x, centered(y, paint), paint)
+            }
+        })
     }
 
     private fun textPaint(size: Float, textColor: Int, font: Typeface) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -206,6 +227,7 @@ class DesignRenderer(private val source: Bitmap, private val logo: Bitmap?, priv
     private fun centered(centerY: Float, paint: Paint) = centerY - (paint.ascent() + paint.descent()) / 2
 
     companion object {
+        private val photoPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         private val BLACK = Typeface.create("sans-serif-black", Typeface.NORMAL)
         private val MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         private val NORMAL = Typeface.create("sans-serif", Typeface.NORMAL)

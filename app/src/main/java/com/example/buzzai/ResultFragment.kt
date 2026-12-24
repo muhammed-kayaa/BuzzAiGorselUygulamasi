@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -35,6 +36,8 @@ class ResultFragment : Fragment() {
 
     private val imageUrl get() = arguments?.getString("imageUrl")
 
+    private val isVideo get() = imageUrl?.let { ImageStore.isVideo(it) } == true
+
     // Sadece Android 7-9'da gerekir
     private val askStoragePermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -53,7 +56,13 @@ class ResultFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        if (!imageUrl.isNullOrEmpty()) {
+        if (isVideo) {
+            // Dosyadan okur; sessizdir ve başa sararak oynar
+            binding.compareView.isVisible = false
+            binding.videoView.isVisible = true
+            binding.videoView.setVideoURI(Uri.parse(imageUrl))
+            binding.videoView.setOnPreparedListener { it.isLooping = true }
+        } else if (!imageUrl.isNullOrEmpty()) {
             Glide.with(this).load(imageUrl).into(binding.resultImageView)
         }
         val before = imageUrl?.let { ImageStore.beforeOf(it) }
@@ -62,7 +71,8 @@ class ResultFragment : Fragment() {
         binding.tvCompareHint.isVisible = before != null
 
         val url = imageUrl
-        binding.btnDesign.isVisible = url != null && ImageStore.existingFile(url) != null && !ImageStore.isDesign(url)
+        binding.btnDesign.isVisible = url != null && ImageStore.existingFile(url) != null &&
+            !ImageStore.isDesign(url) && !isVideo
         binding.btnDesign.setOnClickListener {
             openOnTop(DesignFragment().apply { arguments = Bundle().apply { putString("imageUrl", url) } })
         }
@@ -78,6 +88,11 @@ class ResultFragment : Fragment() {
         binding.btnShare.setOnClickListener { withImageFile { shareImage(it) } }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (isVideo) binding.videoView.start()
+    }
+
     private fun needsStoragePermission() = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
         ContextCompat.checkSelfPermission(
             requireContext(), Manifest.permission.WRITE_EXTERNAL_STORAGE
@@ -85,7 +100,7 @@ class ResultFragment : Fragment() {
 
     private fun withImageFile(action: (File) -> Unit) {
         val file = imageUrl?.let { ImageStore.existingFile(it) }
-        if (file != null) action(file) else toast("Görsel bulunamadı!")
+        if (file != null) action(file) else toast(if (isVideo) "Video bulunamadı!" else "Görsel bulunamadı!")
     }
 
     private fun saveToGallery(file: File) {
@@ -93,7 +108,7 @@ class ResultFragment : Fragment() {
         lifecycleScope.launch {
             val message = try {
                 withContext(Dispatchers.IO) { copyToGallery(appContext, file) }
-                "Görsel galeriye kaydedildi! 📸"
+                if (isVideo) "Video galeriye kaydedildi! 🎬" else "Görsel galeriye kaydedildi! 📸"
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -103,18 +118,21 @@ class ResultFragment : Fragment() {
         }
     }
 
+    private val mimeType get() = if (isVideo) "video/mp4" else "image/png"
+
     /** Ekrandaki kırpılmış hali değil, üretilen dosyanın kendisini kaydeder. */
     private fun copyToGallery(context: Context, file: File) {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "BuzzAI_${System.currentTimeMillis()}.png")
-            put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "BuzzAI_${System.currentTimeMillis()}.${file.extension}")
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/BuzzAI")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, (if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES) + "/BuzzAI")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
         }
-        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val uri = resolver.insert(collection, values)
             ?: throw IOException("Galeri açılamadı")
         try {
             val output = resolver.openOutputStream(uri) ?: throw IOException("Galeriye yazılamadı")
@@ -133,11 +151,11 @@ class ResultFragment : Fragment() {
         try {
             val uri = FileProvider.getUriForFile(requireContext(), "${requireContext().packageName}.fileprovider", file)
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "image/png"
+                type = mimeType
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(shareIntent, "Görseli Paylaş"))
+            startActivity(Intent.createChooser(shareIntent, if (isVideo) "Videoyu Paylaş" else "Görseli Paylaş"))
         } catch (e: Exception) {
             toast("Paylaşım hatası: ${e.message}")
         }

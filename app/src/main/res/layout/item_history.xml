@@ -13,4 +13,19 @@
         android:layout_width="match_parent"
         android:layout_height="300dp"
         android:scaleType="centerCrop" />
+
+    <TextView
+        android:id="@+id/tvVideoBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_margin="12dp"
+        android:background="@drawable/video_badge_bg"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="6dp"
+        android:text="▶ Video"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 </com.google.android.material.card.MaterialCardView>

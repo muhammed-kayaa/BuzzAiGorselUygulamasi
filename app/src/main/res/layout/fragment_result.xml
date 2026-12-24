@@ -39,6 +39,14 @@
                     android:contentDescription="Orijinal fotoğraf"
                     android:scaleType="fitCenter" />
             </com.example.buzzai.CompareView>
+
+            <VideoView
+                android:id="@+id/videoView"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_gravity="center"
+                android:contentDescription="Üretilen video"
+                android:visibility="gone" />
         </androidx.cardview.widget.CardView>
 
         <TextView

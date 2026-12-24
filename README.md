@@ -9,6 +9,7 @@ BuzzAI, sıradan ürün veya portre fotoğraflarını saniyeler içinde yüksek 
 * **Dinamik AI Konsept Vitrini:** Yatay kaydırılabilir, görsel ağırlıklı keşif arayüzü.
 * **Referans Tasarım Kütüphanesi:** Ajansın panelden yüklediği tasarımlar sektöre göre listelenir; işletme seçip kendi ürünüyle uyarlar.
 * **Yazı, Fiyat ve Logo:** Kampanya, fiyat, yeni ürün ve sadece logo düzenleri. Telefonda çizilir, kredi harcamaz.
+* **Hareketli Video:** Tasarım 5, 8 veya 12 saniyelik sessiz MP4 olur; yazılar sırayla belirir. Telefonda üretilir, kredi harcamaz.
 * **İşletme Bilgilerim:** Logo, ad, telefon, Instagram ve marka rengi bir kez girilir, tasarımlara kendiliğinden eklenir.
 * **Ürünü Koruyan Üretim:** Ürün konseptlerinde yalnızca arka plan ve ışık değişir (Stability AI Replace Background & Relight).
 * **Tarz Dönüşümü:** Cyberpunk ve Anime konseptlerinde fotoğraf baştan çizilir (Stable Diffusion 3, image-to-image).

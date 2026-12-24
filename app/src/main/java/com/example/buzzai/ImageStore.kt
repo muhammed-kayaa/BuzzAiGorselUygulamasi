@@ -2,6 +2,7 @@ package com.example.buzzai
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import java.io.File
 import java.io.IOException
@@ -37,6 +38,19 @@ class ImageStore(private val context: Context) {
         val file = File(resultsDir, "$DESIGN_PREFIX${System.currentTimeMillis()}.png")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return Uri.fromFile(file).toString()
+    }
+
+    /** Kayıt bitince [addVideo] ile adlandırılacak geçici dosya; yarım kalan video listeye karışmaz. */
+    fun newVideoFile(): File {
+        resultsDir.listFiles { file -> file.name.endsWith(PARTIAL_SUFFIX) }?.forEach { it.delete() }
+        return File(resultsDir, "video_${System.currentTimeMillis()}$VIDEO_SUFFIX$PARTIAL_SUFFIX")
+    }
+
+    /** Tamamlanan videoyu listeye ekler, adresini döner. */
+    fun addVideo(partial: File): String {
+        val file = File(partial.path.removeSuffix(PARTIAL_SUFFIX))
+        if (!partial.renameTo(file)) throw IOException("Video kaydedilemedi")
+        return Uri.fromFile(file).toString().also { addToHistory(it) }
     }
 
     private fun write(file: File, stream: InputStream): String {
@@ -89,10 +103,22 @@ class ImageStore(private val context: Context) {
         const val KEY_RESULT = "STUDIO_URETILEN_GORSEL"
         private const val KEY_HISTORY = "BUZZAI_HISTORY"
         private const val DESIGN_PREFIX = "design_"
+        private const val VIDEO_SUFFIX = ".mp4"
+        private const val PARTIAL_SUFFIX = ".part"
         private const val BEFORE_SUFFIX = "_before.jpg"
 
         /** Üstünde zaten yazı ve logo var mı? */
         fun isDesign(uri: String) = existingFile(uri)?.name?.startsWith(DESIGN_PREFIX) == true
+
+        fun isVideo(uri: String) = uri.endsWith(VIDEO_SUFFIX)
+
+        /** Kayıtlı görseli açar; uzun kenarı [maxSide] değerini aşarsa küçültür. */
+        fun decode(uri: String, maxSide: Int = Int.MAX_VALUE): Bitmap? {
+            val full = BitmapFactory.decodeFile((existingFile(uri) ?: return null).path) ?: return null
+            val scale = maxSide.toFloat() / maxOf(full.width, full.height)
+            return if (scale >= 1) full
+            else Bitmap.createScaledBitmap(full, (full.width * scale).toInt(), (full.height * scale).toInt(), true)
+        }
 
         /** Sonucun "önce" fotoğrafı; eski sürümde üretilenlerde yoktur. */
         fun beforeOf(resultUri: String): File? = existingFile(resultUri)

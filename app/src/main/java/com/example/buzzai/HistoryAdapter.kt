@@ -2,6 +2,7 @@ package com.example.buzzai
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.example.buzzai.databinding.ItemHistoryBinding
@@ -17,6 +18,8 @@ class HistoryAdapter(
                 .load(url)
                 .centerCrop()
                 .into(binding.ivHistoryItem)
+
+            binding.tvVideoBadge.isVisible = ImageStore.isVideo(url)
 
             // Resme Tıklandığında çalışacak kod
             binding.root.setOnClickListener {

@@ -152,11 +152,27 @@
                 android:layout_marginTop="8dp"
                 android:backgroundTint="#A855F7"
                 android:minHeight="52dp"
-                android:text="Tasarımı Bitir"
+                android:text="Görsel Olarak Bitir"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFF"
                 android:textStyle="bold"
                 app:cornerRadius="12dp" />
+
+            <Button
+                android:id="@+id/btnVideo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#16161D"
+                android:minHeight="52dp"
+                android:text="Hareketli Video Yap"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold"
+                app:cornerRadius="12dp"
+                app:icon="@android:drawable/ic_media_play"
+                app:iconGravity="textStart"
+                app:iconTint="#C084FC" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

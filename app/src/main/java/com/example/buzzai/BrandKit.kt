@@ -3,6 +3,7 @@ package com.example.buzzai
 import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -29,6 +30,8 @@ data class BrandKit(
     val logo: File? = null
 ) {
     val isEmpty get() = name.isBlank() && phone.isBlank() && instagram.isBlank() && logo == null
+
+    fun logoBitmap(): Bitmap? = logo?.let { BitmapFactory.decodeFile(it.path) }
 
     /** Tasarımın altına yazılan satır, örn. "0555 123 45 67  ·  @kafem". */
     val contactLine: String

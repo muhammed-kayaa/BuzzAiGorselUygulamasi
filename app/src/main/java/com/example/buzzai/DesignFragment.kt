@@ -55,6 +55,8 @@ class DesignFragment : Fragment() {
         binding.btnBrand.setOnClickListener { openOnTop(BrandFragment()) }
         binding.btnFinish.setOnClickListener { viewModel.save(imageUrl, brandViewModel.brand.value) }
 
+        binding.btnVideo.setOnClickListener { openOnTop(VideoFragment.of(imageUrl, viewModel.spec.value)) }
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.spec.collect { showFields(it) } }
@@ -72,7 +74,7 @@ class DesignFragment : Fragment() {
                 launch {
                     viewModel.isSaving.collect {
                         binding.btnFinish.isEnabled = !it
-                        binding.btnFinish.text = if (it) "Kaydediliyor…" else "Tasarımı Bitir"
+                        binding.btnFinish.text = if (it) "Kaydediliyor…" else "Görsel Olarak Bitir"
                     }
                 }
                 launch {
