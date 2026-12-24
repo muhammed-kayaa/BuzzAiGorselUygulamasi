@@ -16,7 +16,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.app.NotificationManagerCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.buzzai.databinding.FragmentProfileBinding
+import kotlinx.coroutines.launch
 
 class ProfileFragment : Fragment() {
 
@@ -43,8 +48,15 @@ class ProfileFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         // KREDİ GÖSTERİMİ
-        val kalanKredi = CreditManager(sharedPref).remaining()
-        binding.tvCredits.text = "Kalan Günlük Kredi: $kalanKredi/${CreditManager.DAILY_LIMIT}"
+        val studio = ViewModelProvider(requireActivity())[StudioViewModel::class.java]
+        studio.refreshCredits()
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                studio.credits.collect {
+                    binding.tvCredits.text = "Kalan Günlük Kredi: " + (it?.let { c -> "${c.remaining}/${c.limit}" } ?: "—")
+                }
+            }
+        }
 
         // 1. KULLANICI AYARLARI (Göstermelik havalı menü açılır)
         binding.cardKullaniciAyarlari.setOnClickListener {

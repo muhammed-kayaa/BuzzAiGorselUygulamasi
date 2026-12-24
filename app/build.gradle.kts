@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
-// Gizli anahtar koda yazılmaz; git'e girmeyen local.properties dosyasından okunur
+// Sunucu adresi git'e girmeyen local.properties dosyasından okunur
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -22,8 +22,8 @@ android {
         versionName = "1.0"
         buildConfigField(
             "String",
-            "STABILITY_API_KEY",
-            "\"${localProperties.getProperty("STABILITY_API_KEY", "").trim()}\""
+            "SERVER_URL",
+            "\"${localProperties.getProperty("BUZZAI_SERVER_URL", "").trim()}\""
         )
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

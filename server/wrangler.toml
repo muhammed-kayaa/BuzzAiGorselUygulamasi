@@ -1,0 +1,20 @@
+name = "buzzai-server"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Bir cihazın günlük üretim hakkı
+DAILY_CREDITS = "3"
+# Bütün kullanıcıların günlük toplam üretimi. Faturanın üst sınırı budur:
+# 50 üretim x yaklaşık 0,08 $ = günde en fazla 4 $
+GLOBAL_DAILY_LIMIT = "50"
+# Aynı internet adresinden bir günde kaydolabilecek yeni cihaz sayısı
+NEW_DEVICES_PER_IP = "20"
+STABILITY_URL = "https://api.stability.ai"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "buzzai"
+# "npx wrangler d1 create buzzai" komutunun verdiği kimliği buraya yaz
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

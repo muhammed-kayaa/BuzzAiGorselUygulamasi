@@ -35,7 +35,7 @@ class ConceptTest {
 
     @Test
     fun errors_areReadable() {
-        assertEquals("Stability hesabında kredi kalmamış.", ImageGenerator.errorMessage(402, "{}"))
-        assertTrue(ImageGenerator.errorMessage(403, "content_moderation").contains("güvenlik"))
+        assertTrue(ServerSession.errorMessage("no_credits").contains("krediniz bitti"))
+        assertTrue(ServerSession.errorMessage(null).isNotBlank())
     }
 }

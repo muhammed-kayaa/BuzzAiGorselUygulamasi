@@ -1,11 +1,11 @@
 package com.example.buzzai
 
 /** Üretimin fotoğrafa nasıl davranacağı. */
-enum class GenerationMode(val description: String) {
+enum class GenerationMode(val apiName: String, val description: String) {
     /** Fotoğraftaki ürün/kişi kalır, arka plan ve ışık değişir. */
-    BACKGROUND("Ürünün korunur, arka plan ve ışık değişir"),
+    BACKGROUND("background", "Ürünün korunur, arka plan ve ışık değişir"),
     /** Fotoğrafın tamamı yeni tarzda yeniden çizilir. */
-    RESTYLE("Fotoğrafın tamamı bu tarzda yeniden çizilir")
+    RESTYLE("restyle", "Fotoğrafın tamamı bu tarzda yeniden çizilir")
 }
 
 /**

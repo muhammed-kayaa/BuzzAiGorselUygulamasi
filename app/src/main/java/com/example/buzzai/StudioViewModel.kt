@@ -3,6 +3,7 @@ package com.example.buzzai
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -14,6 +15,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 data class StudioState(
     val concept: Concept,
@@ -37,8 +42,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     private val prefs = app.getSharedPreferences(ImageStore.PREFS_NAME, Context.MODE_PRIVATE)
     private val store = ImageStore(app)
-    private val generator = ImageGenerator(app, store)
-    private val credits = CreditManager(prefs)
+    private val server = ServerSession(app)
+    private val generator = ImageGenerator(app, store, server)
     private val notifier = GenerationNotifier(app)
 
     private val _state: MutableStateFlow<StudioState>
@@ -47,6 +52,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private val _messages = Channel<String>(Channel.BUFFERED)
     /** Kullanıcıya bir kez gösterilecek mesajlar (MainActivity gösterir). */
     val messages = _messages.receiveAsFlow()
+
+    /** Kalan günlük kredi; henüz sunucudan öğrenilmediyse null. */
+    val credits: StateFlow<Credits?> get() = server.credits
 
     // Konsept değişince artar: eski üretimin sonucu yeni konseptin ekranına düşmesin
     private var session = 0
@@ -118,14 +126,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val current = _state.value
         if (current.isGenerating) return
         val inputUri = current.inputUri
-        val problem = when {
-            inputUri == null -> "Lütfen görsel yükleyin!"
-            credits.remaining() <= 0 -> "Krediniz bitti!"
-            BuildConfig.STABILITY_API_KEY.isBlank() -> "API anahtarı eksik: local.properties dosyasına STABILITY_API_KEY ekleyin."
-            else -> null
-        }
-        if (inputUri == null || problem != null) {
-            _messages.trySend(problem.orEmpty())
+        if (inputUri == null) {
+            _messages.trySend("Lütfen görsel yükleyin!")
             return
         }
 
@@ -138,7 +140,6 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             var succeeded = false
             try {
                 val resultUri = withContext(Dispatchers.IO) { generator.generate(request) }
-                credits.spendOne()
                 store.addToHistory(resultUri)
                 succeeded = true
 
@@ -152,12 +153,31 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.send("Hata: ${e.message}")
+                _messages.send(readable(e))
             } finally {
                 _state.update { it.copy(isGenerating = false) }
                 if (succeeded) notifier.showDone() else notifier.cancel()
             }
+            refreshCredits()
         }
+    }
+
+    /** Bağlantı yoksa sessizce geçer; kredi son bilinen haliyle kalır. */
+    fun refreshCredits() {
+        viewModelScope.launch {
+            try {
+                server.refreshCredits()
+            } catch (e: IOException) {
+                Log.w("BuzzAI", "Kredi alınamadı", e)
+            }
+        }
+    }
+
+    private fun readable(e: Exception): String = when (e) {
+        is ServerException -> e.message.orEmpty()
+        is UnknownHostException, is ConnectException, is SocketTimeoutException ->
+            "Sunucuya ulaşılamadı, internet bağlantınızı kontrol edin."
+        else -> "Hata: ${e.message}"
     }
 
     companion object {

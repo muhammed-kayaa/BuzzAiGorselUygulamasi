@@ -46,7 +46,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Kalan Günlük Kredi: 3/3"
+                    android:text="Kalan Günlük Kredi: —"
                     android:textSize="14sp"
                     android:textColor="#A855F7"
                     android:textStyle="bold" />

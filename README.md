@@ -20,14 +20,18 @@ BuzzAI, sıradan ürün veya portre fotoğraflarını saniyeler içinde yüksek 
 * **Ağ İşlemleri:** Retrofit2, OkHttp
 * **Görsel İşleme ve Caching:** Glide
 * **Yerel Depolama:** SharedPreferences
+* **Sunucu:** Cloudflare Workers, D1
 * **Asenkron İşlemler:** Kotlin Coroutines
 * **Versiyon Kontrol:** Git & GitHub
 
 ## 🔑 Kurulum
-Stability AI anahtarı koda yazılmaz. Projenin ana klasöründeki `local.properties` dosyasına (git'e eklenmez) şu satırı ekleyin:
+Stability AI anahtarı uygulamada değil, `server/` klasöründeki sunucuda durur.
+
+1. [Sunucuyu kurun](server/README.md).
+2. Projenin ana klasöründeki `local.properties` dosyasına (git'e eklenmez) sunucu adresini yazın:
 
 ```
-STABILITY_API_KEY=anahtariniz
+BUZZAI_SERVER_URL=https://buzzai-server.hesabiniz.workers.dev
 ```
 
 ## 👤 Geliştirici
