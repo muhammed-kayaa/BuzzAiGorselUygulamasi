@@ -15,18 +15,41 @@
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="450dp"
-            android:layout_marginBottom="24dp"
+            android:layout_marginBottom="12dp"
             app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
             app:cardBackgroundColor="#111111">
 
-            <ImageView
-                android:id="@+id/resultImageView"
+            <com.example.buzzai.CompareView
+                android:id="@+id/compareView"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="centerCrop"
-                android:contentDescription="Generated image" />
+                android:layout_height="match_parent">
+
+                <ImageView
+                    android:id="@+id/resultImageView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Üretilen görsel"
+                    android:scaleType="fitCenter" />
+
+                <ImageView
+                    android:id="@+id/beforeImageView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Orijinal fotoğraf"
+                    android:scaleType="fitCenter" />
+            </com.example.buzzai.CompareView>
         </androidx.cardview.widget.CardView>
+
+        <TextView
+            android:id="@+id/tvCompareHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="Karşılaştırmak için çizgiyi sağa sola kaydır"
+            android:textColor="#A1A1AA"
+            android:textSize="13sp"
+            android:visibility="gone" />
 
         <!-- YAN YANA İNDİR VE PAYLAŞ BUTONLARI -->
         <LinearLayout

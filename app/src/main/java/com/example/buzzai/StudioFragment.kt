@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -60,8 +61,23 @@ class StudioFragment : Fragment() {
             Toast.makeText(requireContext(), "Stüdyo Sıfırlandı!", Toast.LENGTH_SHORT).show()
         }
 
-        binding.pickImageButton.setOnClickListener {
+        val pick = View.OnClickListener {
             pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+        binding.pickImageButton.setOnClickListener(pick)
+        binding.cardInput.setOnClickListener(pick)
+
+        // AYARLAR
+        formatChips.forEach { (chipId, format) ->
+            view.findViewById<View>(chipId).setOnClickListener { viewModel.setFormat(format) }
+        }
+        binding.sliderChange.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) viewModel.setChangeLevel(value.toInt())
+        }
+        binding.etNote.setText(viewModel.state.value.note)
+        binding.etNote.doAfterTextChanged {
+            val text = it.toString()
+            if (text != viewModel.state.value.note) viewModel.setNote(text)
         }
 
         // Sonuca tıklayınca büyüt (hide & add tekniği ile sayfa ölmez)
@@ -84,14 +100,23 @@ class StudioFragment : Fragment() {
     }
 
     private fun render(state: StudioState) {
-        binding.tvActiveStyleName.text = state.styleName
+        binding.tvActiveStyleName.text = state.concept.title
+        binding.tvModeDescription.text = state.concept.mode.description
+        formatChips.forEach { (chipId, format) -> if (format == state.format) binding.chipGroupFormat.check(chipId) }
+        binding.sliderChange.value = state.changeLevel.toFloat()
+        // Yazarken imleç başa dönmesin diye sadece dışarıdan değişince (sıfırlama) yazılır
+        if (binding.etNote.text.toString() != state.note) binding.etNote.setText(state.note)
+
         showImage(binding.imageView, state.inputUri)
+        binding.layoutPickHint.isVisible = state.inputUri == null
         binding.layoutResult.isVisible = state.resultUri != null
         showImage(binding.ivResult, state.resultUri)
 
         binding.progressIndicator.isVisible = state.isGenerating
         binding.sendImageButton.isEnabled = !state.isGenerating
+        binding.sendImageButton.text = if (state.isGenerating) "Üretiliyor…" else "Bu Tarzda Üret"
         binding.pickImageButton.isEnabled = !state.isGenerating
+        binding.cardInput.isEnabled = !state.isGenerating
     }
 
     private fun showImage(target: ImageView, uri: String?) {
@@ -106,6 +131,13 @@ class StudioFragment : Fragment() {
             requireContext(), Manifest.permission.POST_NOTIFICATIONS
         ) != PackageManager.PERMISSION_GRANTED
     }
+
+    private val formatChips = mapOf(
+        R.id.chipOriginal to OutputFormat.ORIGINAL,
+        R.id.chipSquare to OutputFormat.SQUARE,
+        R.id.chipPortrait to OutputFormat.PORTRAIT,
+        R.id.chipStory to OutputFormat.STORY
+    )
 
     override fun onDestroyView() { super.onDestroyView(); _binding = null }
 }

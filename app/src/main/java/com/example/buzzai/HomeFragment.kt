@@ -69,53 +69,53 @@ class HomeFragment : Fragment() {
 
         // Kategori 1: Trendler
         view.findViewById<CardView>(R.id.cardMotionControl)?.setOnClickListener {
-            goToStudioWithStyle("Dynamic motion blur, neon stage lights, energetic performance vibe, highly detailed 8k", "Motion Control")
+            goToStudio(Concept.MOTION)
         }
         view.findViewById<CardView>(R.id.cardCinematic)?.setOnClickListener {
-            goToStudioWithStyle("Cinematic lighting, dramatic rain effect, moody street aesthetic, 8k resolution, photorealistic", "Cinematic Render")
+            goToStudio(Concept.CINEMATIC)
         }
 
         // Kategori 2: İlham Verenler
         view.findViewById<CardView>(R.id.cardNeon)?.setOnClickListener {
-            goToStudioWithStyle("Product bathed in vibrant neon pink and purple lights, dark cyberpunk club aesthetic, 8k commercial quality", "Neon Işıklar")
+            goToStudio(Concept.NEON)
         }
         view.findViewById<CardView>(R.id.cardMarble)?.setOnClickListener {
-            goToStudioWithStyle("Product placed on a premium white marble pedestal, soft natural lighting, luxurious aesthetic, 8k", "Lüks Mermer")
+            goToStudio(Concept.MARBLE)
         }
         view.findViewById<CardView>(R.id.cardWood)?.setOnClickListener {
-            goToStudioWithStyle("Product placed on a rustic wooden table, warm sunlight filtering through a window, cozy atmosphere, photorealistic", "Ahşap Zemin")
+            goToStudio(Concept.WOOD)
         }
 
         // Kategori 3: AI İşletme
         view.findViewById<CardView>(R.id.cardCosmetic)?.setOnClickListener {
-            goToStudioWithStyle("Dynamic splash photography of a cold strawberry beverage, floating fresh fruits, vibrant pink and red hues, studio commercial lighting, 8k", "Dinamik Sıçrama")
+            goToStudio(Concept.SPLASH)
         }
         view.findViewById<CardView>(R.id.cardPodium)?.setOnClickListener {
-            goToStudioWithStyle("Professional product photography of a water purification system, futuristic neon city rooftop setting, sleek metallic podium, high-end commercial render, 8k", "Fütüristik Podyum")
+            goToStudio(Concept.PODIUM)
         }
         view.findViewById<CardView>(R.id.cardCoffee)?.setOnClickListener {
-            goToStudioWithStyle("Creative beverage product shot, iced coffee cups with magical glowing wings, warm cafe ambiance, cinematic lighting, 8k", "Sihirli Ürün Çekimi")
+            goToStudio(Concept.MAGIC)
         }
 
         // Kategori 4: AI Kişisel
         view.findViewById<CardView>(R.id.cardCyberpunk)?.setOnClickListener {
-            goToStudioWithStyle("Cyberpunk style character portrait, neon pink and blue city lights in the background, futuristic attire, highly detailed, Unreal Engine 5 render", "Cyberpunk Avatar")
+            goToStudio(Concept.CYBERPUNK)
         }
         view.findViewById<CardView>(R.id.cardAnime)?.setOnClickListener {
-            goToStudioWithStyle("Portrait of a person in Makoto Shinkai anime style, vibrant colors, beautiful anime sky background, highly detailed illustration", "Anime Karakter")
+            goToStudio(Concept.ANIME)
         }
         view.findViewById<CardView>(R.id.cardLinkedin)?.setOnClickListener {
-            goToStudioWithStyle("Professional corporate headshot portrait, modern office background, soft studio lighting, sharp focus, 8k", "LinkedIn Profil")
+            goToStudio(Concept.LINKEDIN)
         }
 
         return view
     }
 
-    private fun goToStudioWithStyle(prompt: String, styleName: String) {
-        // Yeni konsepte geçince eski fotoğraf ve sonuç da temizlenir
-        ViewModelProvider(requireActivity())[StudioViewModel::class.java].selectStyle(prompt, styleName)
+    private fun goToStudio(concept: Concept) {
+        // Yeni konsepte geçince eski fotoğraf, ayarlar ve sonuç da temizlenir
+        ViewModelProvider(requireActivity())[StudioViewModel::class.java].selectConcept(concept)
 
-        Toast.makeText(requireContext(), "$styleName konsepti seçildi!", Toast.LENGTH_SHORT).show()
+        Toast.makeText(requireContext(), "${concept.title} konsepti seçildi!", Toast.LENGTH_SHORT).show()
 
         if (activity is MainActivity) {
             (requireActivity() as MainActivity).simulateNavigationClick(R.id.custom_nav_create)

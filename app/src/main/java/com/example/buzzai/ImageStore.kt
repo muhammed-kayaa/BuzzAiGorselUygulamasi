@@ -23,8 +23,13 @@ class ImageStore(private val context: Context) {
         return write(file, stream)
     }
 
-    fun saveResult(stream: InputStream): String =
-        write(File(resultsDir, "result_${System.currentTimeMillis()}.png"), stream)
+    /** Sonucu ve karşılaştırma için gönderilen fotoğrafı ("önce") yan yana kaydeder. */
+    fun saveResult(stream: InputStream, before: ByteArray): String {
+        val name = "result_${System.currentTimeMillis()}"
+        val uri = write(File(resultsDir, "$name.png"), stream)
+        write(File(resultsDir, name + BEFORE_SUFFIX), before.inputStream())
+        return uri
+    }
 
     private fun write(file: File, stream: InputStream): String {
         try {
@@ -75,6 +80,12 @@ class ImageStore(private val context: Context) {
         const val PREFS_NAME = "BuzzAI_Prefs"
         const val KEY_RESULT = "STUDIO_URETILEN_GORSEL"
         private const val KEY_HISTORY = "BUZZAI_HISTORY"
+        private const val BEFORE_SUFFIX = "_before.jpg"
+
+        /** Sonucun "önce" fotoğrafı; eski sürümde üretilenlerde yoktur. */
+        fun beforeOf(resultUri: String): File? = existingFile(resultUri)
+            ?.let { File(it.parentFile, it.nameWithoutExtension + BEFORE_SUFFIX) }
+            ?.takeIf { it.isFile }
 
         /** "file://" adresinin dosyası; dosya yoksa veya adres dosya değilse null. */
         fun existingFile(uri: String): File? {

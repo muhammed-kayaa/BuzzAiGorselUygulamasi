@@ -7,7 +7,10 @@ BuzzAI, sıradan ürün veya portre fotoğraflarını saniyeler içinde yüksek 
 
 ## ✨ Temel Özellikler
 * **Dinamik AI Konsept Vitrini:** Yatay kaydırılabilir, görsel ağırlıklı keşif arayüzü.
-* **REST API Entegrasyonu:** Stable Diffusion 3 (SD3) uç noktası üzerinden `Retrofit2` ile asenkron görsel işleme (image-to-image).
+* **Ürünü Koruyan Üretim:** Ürün konseptlerinde yalnızca arka plan ve ışık değişir (Stability AI Replace Background & Relight).
+* **Tarz Dönüşümü:** Cyberpunk ve Anime konseptlerinde fotoğraf baştan çizilir (Stable Diffusion 3, image-to-image).
+* **Stüdyo Ayarları:** Kare/Dikey/Story boyutları, değişim gücü ve kendi açıklamanı yazma.
+* **Önce/Sonra Karşılaştırması:** Sonuç ekranında kaydırmalı karşılaştırma.
 * **Fil Hafızası (SharedPreferences):** Uygulama kapansa bile son kalınan çalışma alanının ve geçmiş verilerin yerel cihazda güvenle saklanması.
 * **Gelişmiş UX:** Bildirim yönetimi (NotificationManager), tam boy görsel önizleme, cihaza (Galeri) kaydetme ve diğer platformlarda paylaşma (Intent).
 

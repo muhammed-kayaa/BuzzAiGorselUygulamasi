@@ -16,6 +16,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
@@ -55,6 +56,10 @@ class ResultFragment : Fragment() {
         if (!imageUrl.isNullOrEmpty()) {
             Glide.with(this).load(imageUrl).into(binding.resultImageView)
         }
+        val before = imageUrl?.let { ImageStore.beforeOf(it) }
+        if (before != null) Glide.with(this).load(before).into(binding.beforeImageView)
+        binding.compareView.isComparing = before != null
+        binding.tvCompareHint.isVisible = before != null
 
         binding.btnDownload.setOnClickListener {
             if (needsStoragePermission()) {

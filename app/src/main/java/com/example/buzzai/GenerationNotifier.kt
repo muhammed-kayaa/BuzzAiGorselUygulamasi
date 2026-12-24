@@ -19,7 +19,7 @@ class GenerationNotifier(private val context: Context) {
         builder("İşleniyor...")
             .setProgress(0, 0, true)
             // Uygulama üretim sırasında kapatılırsa bildirim takılı kalmasın
-            .setTimeoutAfter(3 * 60 * 1000L)
+            .setTimeoutAfter(6 * 60 * 1000L)
     )
 
     fun showDone() = show(builder("Görselin hazır!").setAutoCancel(true))

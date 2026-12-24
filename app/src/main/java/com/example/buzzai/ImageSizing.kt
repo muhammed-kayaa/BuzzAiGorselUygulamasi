@@ -29,5 +29,14 @@ object ImageSizing {
         }
     }
 
+    /** Kaynağın tamamının hedefin içine sığan boyutu (kırpmadan). */
+    fun fitSize(width: Int, height: Int, target: Size): Size {
+        val scale = minOf(target.width.toDouble() / width, target.height.toDouble() / height)
+        return Size(
+            (width * scale).roundToInt().coerceIn(1, target.width),
+            (height * scale).roundToInt().coerceIn(1, target.height)
+        )
+    }
+
     private fun roundToStep(value: Double) = (value / STEP).roundToInt() * STEP
 }

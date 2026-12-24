@@ -2,13 +2,9 @@ package com.example.buzzai
 
 import android.app.Application
 import android.content.Context
-import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.bumptech.glide.Glide
-import com.bumptech.glide.load.engine.DiskCacheStrategy
-import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -18,19 +14,20 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.ByteArrayOutputStream
-import java.io.IOException
 
 data class StudioState(
-    val styleName: String,
-    val stylePrompt: String,
-    val inputUri: String?,
-    val resultUri: String?,
+    val concept: Concept,
+    val note: String = "",
+    val format: OutputFormat = OutputFormat.ORIGINAL,
+    val changeLevel: Int = DEFAULT_CHANGE_LEVEL,
+    val inputUri: String? = null,
+    val resultUri: String? = null,
     val isGenerating: Boolean = false
-)
+) {
+    companion object {
+        const val DEFAULT_CHANGE_LEVEL = 30
+    }
+}
 
 /**
  * Stüdyonun durumu ve üretim işi. Activity'ye bağlıdır; bu yüzden sekme değişince
@@ -40,6 +37,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     private val prefs = app.getSharedPreferences(ImageStore.PREFS_NAME, Context.MODE_PRIVATE)
     private val store = ImageStore(app)
+    private val generator = ImageGenerator(app, store)
     private val credits = CreditManager(prefs)
     private val notifier = GenerationNotifier(app)
 
@@ -57,8 +55,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         store.migrateFromCache()
         _state = MutableStateFlow(
             StudioState(
-                styleName = prefs.getString(KEY_STYLE_NAME, null) ?: DEFAULT_STYLE_NAME,
-                stylePrompt = prefs.getString(KEY_STYLE, null) ?: DEFAULT_PROMPT,
+                concept = Concept.fromTitle(prefs.getString(KEY_CONCEPT, null)),
+                note = prefs.getString(KEY_NOTE, null).orEmpty(),
+                format = OutputFormat.fromName(prefs.getString(KEY_FORMAT, null)),
+                changeLevel = prefs.getInt(KEY_CHANGE_LEVEL, StudioState.DEFAULT_CHANGE_LEVEL),
                 inputUri = savedFile(KEY_INPUT),
                 resultUri = savedFile(ImageStore.KEY_RESULT)
             )
@@ -69,20 +69,33 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private fun savedFile(key: String) =
         prefs.getString(key, null)?.takeIf { ImageStore.existingFile(it) != null }
 
-    fun selectStyle(prompt: String, name: String) {
-        prefs.edit().putString(KEY_STYLE, prompt).putString(KEY_STYLE_NAME, name).apply()
-        clearImages(name, prompt)
-    }
+    fun selectConcept(concept: Concept) = startOver(StudioState(concept))
 
-    fun reset() {
-        prefs.edit().remove(KEY_STYLE).remove(KEY_STYLE_NAME).apply()
-        clearImages(DEFAULT_STYLE_NAME, DEFAULT_PROMPT)
-    }
+    fun reset() = startOver(StudioState(Concept.FREE))
 
-    private fun clearImages(name: String, prompt: String) {
+    private fun startOver(fresh: StudioState) {
         session++
-        prefs.edit().remove(KEY_INPUT).remove(ImageStore.KEY_RESULT).apply()
-        _state.update { it.copy(styleName = name, stylePrompt = prompt, inputUri = null, resultUri = null) }
+        prefs.edit()
+            .putString(KEY_CONCEPT, fresh.concept.title)
+            .remove(KEY_NOTE).remove(KEY_FORMAT).remove(KEY_CHANGE_LEVEL)
+            .remove(KEY_INPUT).remove(ImageStore.KEY_RESULT)
+            .apply()
+        _state.update { fresh.copy(isGenerating = it.isGenerating) }
+    }
+
+    fun setNote(note: String) {
+        prefs.edit().putString(KEY_NOTE, note).apply()
+        _state.update { it.copy(note = note) }
+    }
+
+    fun setFormat(format: OutputFormat) {
+        prefs.edit().putString(KEY_FORMAT, format.name).apply()
+        _state.update { it.copy(format = format) }
+    }
+
+    fun setChangeLevel(level: Int) {
+        prefs.edit().putInt(KEY_CHANGE_LEVEL, level).apply()
+        _state.update { it.copy(changeLevel = level) }
     }
 
     fun pickImage(source: Uri) {
@@ -104,17 +117,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun generate() {
         val current = _state.value
         if (current.isGenerating) return
+        val inputUri = current.inputUri
         val problem = when {
-            current.inputUri == null -> "Lütfen görsel yükleyin!"
+            inputUri == null -> "Lütfen görsel yükleyin!"
             credits.remaining() <= 0 -> "Krediniz bitti!"
             BuildConfig.STABILITY_API_KEY.isBlank() -> "API anahtarı eksik: local.properties dosyasına STABILITY_API_KEY ekleyin."
             else -> null
         }
-        if (problem != null) {
-            _messages.trySend(problem)
+        if (inputUri == null || problem != null) {
+            _messages.trySend(problem.orEmpty())
             return
         }
 
+        val request = GenerationRequest(inputUri, current.concept, current.note, current.format, current.changeLevel)
         val startedIn = session
         _state.update { it.copy(isGenerating = true) }
         notifier.showProcessing()
@@ -122,7 +137,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             var succeeded = false
             try {
-                val resultUri = withContext(Dispatchers.IO) { requestImage(current.inputUri!!, current.stylePrompt) }
+                val resultUri = withContext(Dispatchers.IO) { generator.generate(request) }
                 credits.spendOne()
                 store.addToHistory(resultUri)
                 succeeded = true
@@ -130,9 +145,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 if (startedIn == session) {
                     prefs.edit().putString(ImageStore.KEY_RESULT, resultUri).apply()
                     _state.update { it.copy(resultUri = resultUri) }
-                    _messages.send("${current.styleName} başarıyla uygulandı!")
+                    _messages.send("${current.concept.title} başarıyla uygulandı!")
                 } else {
-                    _messages.send("${current.styleName} görselin hazır, Geçmiş'te bulabilirsin.")
+                    _messages.send("${current.concept.title} görselin hazır, Geçmiş'te bulabilirsin.")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -145,56 +160,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun requestImage(inputUri: String, prompt: String): String {
-        val response = RetrofitClient.instance.generateImage(
-            apiKey = "Bearer ${BuildConfig.STABILITY_API_KEY}",
-            image = MultipartBody.Part.createFormData(
-                "image", "image.png", preparePng(inputUri).toRequestBody("image/png".toMediaTypeOrNull())
-            ),
-            prompt = textPart(prompt),
-            mode = textPart("image-to-image"),
-            strength = textPart("0.45"), // Düşük tutuldu ki sonuç orijinale benzesin
-            outputFormat = textPart("png")
-        )
-        val body = response.body()
-        if (!response.isSuccessful || body == null) {
-            throw IOException(response.errorBody()?.string()?.takeIf { it.isNotBlank() } ?: "Sunucu kodu ${response.code()}")
-        }
-        return store.saveResult(body.byteStream())
-    }
-
-    private fun textPart(value: String) = value.toRequestBody("text/plain".toMediaTypeOrNull())
-
-    /** Glide fotoğrafın yönünü (EXIF) düzeltir ve dev fotoğrafları belleği doldurmadan açar. */
-    private fun preparePng(uri: String): ByteArray {
-        val glide = Glide.with(getApplication<Application>())
-        val request = glide.asBitmap()
-            .load(uri)
-            .downsample(DownsampleStrategy.AT_MOST)
-            .disallowHardwareConfig()
-            .skipMemoryCache(true)
-            .diskCacheStrategy(DiskCacheStrategy.NONE)
-            .submit(MAX_DECODE_SIDE, MAX_DECODE_SIDE)
-        try {
-            val source = request.get()
-            val target = ImageSizing.targetSize(source.width, source.height)
-            val crop = ImageSizing.cropSize(source.width, source.height, target)
-            val cropped = Bitmap.createBitmap(
-                source, (source.width - crop.width) / 2, (source.height - crop.height) / 2, crop.width, crop.height
-            )
-            val scaled = Bitmap.createScaledBitmap(cropped, target.width, target.height, true)
-            return ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-        } finally {
-            glide.clear(request)
-        }
-    }
-
     companion object {
-        private const val KEY_STYLE = "SELECTED_STYLE"
-        private const val KEY_STYLE_NAME = "SELECTED_STYLE_NAME"
+        private const val KEY_CONCEPT = "SELECTED_STYLE_NAME"
+        private const val KEY_NOTE = "STUDIO_ACIKLAMA"
+        private const val KEY_FORMAT = "STUDIO_BOYUT"
+        private const val KEY_CHANGE_LEVEL = "STUDIO_DEGISIM"
         private const val KEY_INPUT = "STUDIO_HAM_GORSEL"
-        private const val DEFAULT_STYLE_NAME = "Serbest Üretim"
-        private const val DEFAULT_PROMPT = "Cinematic high-end product photography"
-        private const val MAX_DECODE_SIDE = 2048
     }
 }
