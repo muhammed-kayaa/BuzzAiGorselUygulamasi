@@ -6,11 +6,18 @@ import android.os.Bundle
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
@@ -28,10 +35,25 @@ class MainActivity : AppCompatActivity() {
 
         setupCustomNavigation()
 
+        // Ekran dönünce seçili sekme unutulmasın
+        selectedNavItemId = savedInstanceState?.getInt(KEY_SELECTED_NAV, selectedNavItemId) ?: selectedNavItemId
+        updateNavigationUI(selectedNavItemId)
         if (savedInstanceState == null) {
-            updateNavigationUI(selectedNavItemId)
             loadFragment(HomeFragment())
         }
+
+        // Üretim sonucu hangi sekmede olursa olsun gösterilsin
+        val studio = ViewModelProvider(this)[StudioViewModel::class.java]
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                studio.messages.collect { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_SELECTED_NAV, selectedNavItemId)
     }
 
     private fun setupCustomNavigation() {
@@ -91,6 +113,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadFragment(fragment: Fragment) {
+        // Açık kalan tam boy görsel sayfası yeni sekmenin altında kalmasın
+        supportFragmentManager.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
         supportFragmentManager.beginTransaction()
             .replace(R.id.fragment_container, fragment)
             .commit()
@@ -98,5 +122,9 @@ class MainActivity : AppCompatActivity() {
 
     fun simulateNavigationClick(customNavViewId: Int) {
         findViewById<LinearLayout>(customNavViewId)?.performClick()
+    }
+
+    private companion object {
+        const val KEY_SELECTED_NAV = "selected_nav"
     }
 }

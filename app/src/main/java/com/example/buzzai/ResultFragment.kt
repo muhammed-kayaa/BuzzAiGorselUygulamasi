@@ -1,9 +1,10 @@
 package com.example.buzzai
 
+import android.Manifest
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.net.Uri
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -12,17 +13,32 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
-import androidx.core.graphics.drawable.toBitmap
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.example.buzzai.databinding.FragmentResultBinding
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 
 class ResultFragment : Fragment() {
 
     private var _binding: FragmentResultBinding? = null
     private val binding get() = _binding!!
 
-    private var loadedImageUrl: String? = null
+    private val imageUrl get() = arguments?.getString("imageUrl")
+
+    // Sadece Android 7-9'da gerekir
+    private val askStoragePermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) withImageFile { saveToGallery(it) } else toast("Kaydetmek için depolama izni gerekiyor.")
+        }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -36,108 +52,87 @@ class ResultFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        loadedImageUrl = arguments?.getString("imageUrl")
-        if (!loadedImageUrl.isNullOrEmpty()) {
-            Glide.with(requireContext())
-                .load(loadedImageUrl)
-                .into(binding.resultImageView)
+        if (!imageUrl.isNullOrEmpty()) {
+            Glide.with(this).load(imageUrl).into(binding.resultImageView)
         }
 
-        // --- İNDİR BUTONU ---
         binding.btnDownload.setOnClickListener {
-            val drawable = binding.resultImageView.drawable
-            if (drawable != null) {
-                val bitmap = drawable.toBitmap()
-                saveImageToGallery(bitmap)
+            if (needsStoragePermission()) {
+                askStoragePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             } else {
-                Toast.makeText(requireContext(), "Görsel henüz yüklenmedi!", Toast.LENGTH_SHORT).show()
+                withImageFile { saveToGallery(it) }
             }
         }
 
-        // --- PAYLAŞ BUTONU ---
-        binding.btnShare.setOnClickListener {
-            val drawable = binding.resultImageView.drawable
-            if (drawable != null) {
-                val bitmap = drawable.toBitmap()
-                shareImage(bitmap)
-            } else {
-                Toast.makeText(requireContext(), "Görsel henüz yüklenmedi!", Toast.LENGTH_SHORT).show()
+        binding.btnShare.setOnClickListener { withImageFile { shareImage(it) } }
+    }
+
+    private fun needsStoragePermission() = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+        ContextCompat.checkSelfPermission(
+            requireContext(), Manifest.permission.WRITE_EXTERNAL_STORAGE
+        ) != PackageManager.PERMISSION_GRANTED
+
+    private fun withImageFile(action: (File) -> Unit) {
+        val file = imageUrl?.let { ImageStore.existingFile(it) }
+        if (file != null) action(file) else toast("Görsel bulunamadı!")
+    }
+
+    private fun saveToGallery(file: File) {
+        val appContext = requireContext().applicationContext
+        lifecycleScope.launch {
+            val message = try {
+                withContext(Dispatchers.IO) { copyToGallery(appContext, file) }
+                "Görsel galeriye kaydedildi! 📸"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "Kaydetme başarısız: ${e.message}"
             }
+            Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun saveImageToGallery(bitmap: Bitmap) {
-        val filename = "BuzzAI_${System.currentTimeMillis()}.png"
-        var fos: java.io.OutputStream? = null
-        var imageUri: Uri? = null
-
-        val contentValues = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+    /** Ekrandaki kırpılmış hali değil, üretilen dosyanın kendisini kaydeder. */
+    private fun copyToGallery(context: Context, file: File) {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "BuzzAI_${System.currentTimeMillis()}.png")
             put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/BuzzAI")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
         }
-
-        val contentResolver = requireContext().contentResolver
-
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw IOException("Galeri açılamadı")
         try {
-            contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)?.also { uri ->
-                imageUri = uri
-                fos = contentResolver.openOutputStream(uri)
-                fos?.let {
-                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-                    it.close()
-                }
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    contentValues.clear()
-                    contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                    contentResolver.update(uri, contentValues, null, null)
-                }
-
-                Toast.makeText(requireContext(), "Görsel galeriye kaydedildi! 📸", Toast.LENGTH_LONG).show()
+            val output = resolver.openOutputStream(uri) ?: throw IOException("Galeriye yazılamadı")
+            output.use { out -> file.inputStream().use { it.copyTo(out) } }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             }
         } catch (e: Exception) {
-            e.printStackTrace()
-            imageUri?.let { uri -> contentResolver.delete(uri, null, null) }
-            Toast.makeText(requireContext(), "Kaydetme başarısız: ${e.message}", Toast.LENGTH_SHORT).show()
+            resolver.delete(uri, null, null)
+            throw e
         }
     }
 
-    // Modern Paylaşım Fonksiyonu
-    private fun shareImage(bitmap: Bitmap) {
-        val filename = "BuzzAI_Share_${System.currentTimeMillis()}.png"
-        val contentValues = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
-            put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/BuzzAI")
+    // Dosyayı doğrudan paylaşır: izin gerekmez, galeriye fazladan kopya düşmez
+    private fun shareImage(file: File) {
+        try {
+            val uri = FileProvider.getUriForFile(requireContext(), "${requireContext().packageName}.fileprovider", file)
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-        }
-
-        val contentResolver = requireContext().contentResolver
-        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
-
-        if (uri != null) {
-            try {
-                contentResolver.openOutputStream(uri)?.use { fos ->
-                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, fos)
-                }
-
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "image/png"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                startActivity(Intent.createChooser(shareIntent, "Görseli Paylaş"))
-
-            } catch (e: Exception) {
-                Toast.makeText(requireContext(), "Paylaşım hatası: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
+            startActivity(Intent.createChooser(shareIntent, "Görseli Paylaş"))
+        } catch (e: Exception) {
+            toast("Paylaşım hatası: ${e.message}")
         }
     }
+
+    private fun toast(text: String) = Toast.makeText(requireContext(), text, Toast.LENGTH_SHORT).show()
 
     override fun onDestroyView() {
         super.onDestroyView()

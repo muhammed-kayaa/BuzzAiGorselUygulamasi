@@ -1,56 +1,58 @@
 package com.example.buzzai
 
-import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.core.os.bundleOf
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import android.widget.TextView
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class HistoryFragment : Fragment() {
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        val view = inflater.inflate(R.layout.fragment_history, container, false)
+    ): View? = inflater.inflate(R.layout.fragment_history, container, false)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         val rvHistory = view.findViewById<RecyclerView>(R.id.rvHistory)
         val tvEmpty = view.findViewById<TextView>(R.id.tvEmptyHistory)
 
-        val sharedPref = requireActivity().getSharedPreferences("BuzzAI_Prefs", Context.MODE_PRIVATE)
-        val historyString = sharedPref.getString("BUZZAI_HISTORY", "") ?: ""
-
-        val historyList = if (historyString.isNotEmpty()) {
-            historyString.split(",").filter { it.isNotBlank() }
-        } else {
-            emptyList()
+        val adapter = HistoryAdapter(emptyList()) { clickedImageUrl ->
+            // Bir resme tıklandığında ResultFragment'ı (Tam Boy / Kaydet ekranını) aç
+            parentFragmentManager.beginTransaction()
+                .hide(this@HistoryFragment)
+                .add(R.id.fragment_container, ResultFragment().apply { arguments = bundleOf("imageUrl" to clickedImageUrl) })
+                .addToBackStack(null) // Geri tuşuyla tekrar History'ye dönebilmek için
+                .commit()
         }
+        rvHistory.layoutManager = LinearLayoutManager(requireContext())
+        rvHistory.adapter = adapter
 
-        if (historyList.isEmpty()) {
-            tvEmpty.visibility = View.VISIBLE
-            rvHistory.visibility = View.GONE
-        } else {
-            tvEmpty.visibility = View.GONE
-            rvHistory.visibility = View.VISIBLE
-
-            rvHistory.layoutManager = LinearLayoutManager(requireContext())
-
-            // Adaptörü oluştururken Tıklanma olayını da veriyoruz
-            val adapter = HistoryAdapter(historyList) { clickedImageUrl ->
-                // Bir resme tıklandığında ResultFragment'ı (Tam Boy / Kaydet ekranını) aç
-                parentFragmentManager.beginTransaction()
-                    .hide(this@HistoryFragment) // History sayfasını gizle
-                    .add(R.id.fragment_container, ResultFragment().apply { arguments = bundleOf("imageUrl" to clickedImageUrl) })
-                    .addToBackStack(null) // Geri tuşuyla tekrar History'ye dönebilmek için
-                    .commit()
+        // Üretim bu sayfa açıkken biterse liste kendiliğinden yenilensin
+        val store = ImageStore(requireContext().applicationContext)
+        val viewModel = ViewModelProvider(requireActivity())[StudioViewModel::class.java]
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.state.map { it.isGenerating }.distinctUntilChanged().collect {
+                    val items = store.history()
+                    adapter.submitList(items)
+                    tvEmpty.isVisible = items.isEmpty()
+                    rvHistory.isVisible = items.isNotEmpty()
+                }
             }
-            rvHistory.adapter = adapter
         }
-
-        return view
     }
 }

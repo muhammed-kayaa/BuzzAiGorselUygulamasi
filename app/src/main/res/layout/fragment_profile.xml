@@ -36,7 +36,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="Muhammed Kaya"
+                    android:text="BuzzAI Kullanıcısı"
                     android:textSize="22sp"
                     android:textColor="#FFFFFF"
                     android:textStyle="bold" />

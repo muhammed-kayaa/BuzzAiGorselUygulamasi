@@ -1,5 +1,13 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
+}
+
+// Gizli anahtar koda yazılmaz; git'e girmeyen local.properties dosyasından okunur
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
 }
 
 android {
@@ -12,6 +20,11 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        buildConfigField(
+            "String",
+            "STABILITY_API_KEY",
+            "\"${localProperties.getProperty("STABILITY_API_KEY", "").trim()}\""
+        )
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -27,6 +40,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -55,6 +69,7 @@ dependencies {
     // Coroutines (Resim yüklenirken uygulamanın donmasını engellemek için)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0")
 
     // Glide (Resim yükleme ve gösterme kütüphanesi)
     implementation("com.github.bumptech.glide:glide:4.15.1")

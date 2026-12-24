@@ -1,6 +1,5 @@
 package com.example.buzzai
 
-import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -12,6 +11,7 @@ import android.widget.VideoView
 import androidx.cardview.widget.CardView
 import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.button.MaterialButton
 
 class HomeFragment : Fragment() {
@@ -112,13 +112,8 @@ class HomeFragment : Fragment() {
     }
 
     private fun goToStudioWithStyle(prompt: String, styleName: String) {
-        val sharedPref = requireActivity().getSharedPreferences("BuzzAI_Prefs", Context.MODE_PRIVATE)
-        sharedPref.edit()
-            .putString("SELECTED_STYLE", prompt)
-            .putString("SELECTED_STYLE_NAME", styleName)
-            .remove("STUDIO_HAM_GORSEL") // Yeni konsepte geçince eski görseli temizle
-            .remove("STUDIO_URETILEN_GORSEL") // Eski üretimi temizle
-            .apply()
+        // Yeni konsepte geçince eski fotoğraf ve sonuç da temizlenir
+        ViewModelProvider(requireActivity())[StudioViewModel::class.java].selectStyle(prompt, styleName)
 
         Toast.makeText(requireContext(), "$styleName konsepti seçildi!", Toast.LENGTH_SHORT).show()
 

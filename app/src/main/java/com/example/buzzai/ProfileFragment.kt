@@ -1,15 +1,20 @@
 package com.example.buzzai
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.app.NotificationManagerCompat
 import androidx.fragment.app.Fragment
 import com.example.buzzai.databinding.FragmentProfileBinding
 
@@ -17,6 +22,14 @@ class ProfileFragment : Fragment() {
 
     private var _binding: FragmentProfileBinding? = null
     private val binding get() = _binding!!
+
+    private val sharedPref: SharedPreferences
+        get() = requireActivity().getSharedPreferences(ImageStore.PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val askNotificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) setNotifications(true) else notificationsBlocked()
+        }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -29,11 +42,9 @@ class ProfileFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val sharedPref = requireActivity().getSharedPreferences("BuzzAI_Prefs", Context.MODE_PRIVATE)
-
         // KREDİ GÖSTERİMİ
-        val kalanKredi = sharedPref.getInt("DAILY_CREDITS", 3)
-        binding.tvCredits.text = "Kalan Günlük Kredi: $kalanKredi/3"
+        val kalanKredi = CreditManager(sharedPref).remaining()
+        binding.tvCredits.text = "Kalan Günlük Kredi: $kalanKredi/${CreditManager.DAILY_LIMIT}"
 
         // 1. KULLANICI AYARLARI (Göstermelik havalı menü açılır)
         binding.cardKullaniciAyarlari.setOnClickListener {
@@ -48,12 +59,15 @@ class ProfileFragment : Fragment() {
         }
 
         // 2. BİLDİRİMLER
-        val isNotifEnabled = sharedPref.getBoolean("NOTIFICATIONS_ENABLED", true)
-        binding.swNotifications.isChecked = isNotifEnabled
-        binding.swNotifications.setOnCheckedChangeListener { _, isChecked ->
-            sharedPref.edit().putBoolean("NOTIFICATIONS_ENABLED", isChecked).apply()
-            val msg = if (isChecked) "Bildirimler Açıldı" else "Bildirimler Kapatıldı"
-            Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+        // (tıklama dinlenir; böylece ekran dönünce geri yüklenen değer ayarı değiştirmez)
+        binding.swNotifications.setOnClickListener {
+            when {
+                !binding.swNotifications.isChecked -> setNotifications(false)
+                systemAllowsNotifications() -> setNotifications(true)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                    askNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else -> notificationsBlocked()
+            }
         }
 
         // 3. DİL SEÇENEKLERİ
@@ -107,6 +121,28 @@ class ProfileFragment : Fragment() {
                 Toast.makeText(requireContext(), "Cihazda kurulu bir e-posta uygulaması bulunamadı.", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Kullanıcı izni telefon ayarlarından değiştirip dönmüş olabilir
+        binding.swNotifications.isChecked =
+            sharedPref.getBoolean(GenerationNotifier.KEY_ENABLED, true) && systemAllowsNotifications()
+    }
+
+    private fun systemAllowsNotifications() =
+        NotificationManagerCompat.from(requireContext()).areNotificationsEnabled()
+
+    private fun setNotifications(enabled: Boolean) {
+        sharedPref.edit().putBoolean(GenerationNotifier.KEY_ENABLED, enabled).apply()
+        _binding?.swNotifications?.isChecked = enabled
+        val msg = if (enabled) "Bildirimler Açıldı" else "Bildirimler Kapatıldı"
+        Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun notificationsBlocked() {
+        _binding?.swNotifications?.isChecked = false
+        Toast.makeText(requireContext(), "Bildirim izni kapalı. Telefon ayarlarından açabilirsin.", Toast.LENGTH_LONG).show()
     }
 
     override fun onDestroyView() {

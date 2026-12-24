@@ -20,6 +20,13 @@ BuzzAI, sıradan ürün veya portre fotoğraflarını saniyeler içinde yüksek 
 * **Asenkron İşlemler:** Kotlin Coroutines
 * **Versiyon Kontrol:** Git & GitHub
 
+## 🔑 Kurulum
+Stability AI anahtarı koda yazılmaz. Projenin ana klasöründeki `local.properties` dosyasına (git'e eklenmez) şu satırı ekleyin:
+
+```
+STABILITY_API_KEY=anahtariniz
+```
+
 ## 👤 Geliştirici
 **Muhammed Kaya**
 Manisa Celal Bayar Üniversitesi - Yazılım Mühendisliği Bölümü
