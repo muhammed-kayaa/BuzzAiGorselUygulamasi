@@ -100,8 +100,11 @@ class StudioFragment : Fragment() {
     }
 
     private fun render(state: StudioState) {
-        binding.tvActiveStyleName.text = state.concept.title
-        binding.tvModeDescription.text = state.concept.mode.description
+        binding.tvActiveStyleName.text = state.title
+        binding.tvModeDescription.text = state.description
+        binding.ivDesignPreview.isVisible = state.design != null
+        binding.ivActiveStyleIcon.isVisible = state.design == null
+        showImage(binding.ivDesignPreview, state.design?.imageUrl)
         formatChips.forEach { (chipId, format) -> if (format == state.format) binding.chipGroupFormat.check(chipId) }
         binding.sliderChange.value = state.changeLevel.toFloat()
         // Yazarken imleç başa dönmesin diye sadece dışarıdan değişince (sıfırlama) yazılır

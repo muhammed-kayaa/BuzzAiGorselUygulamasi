@@ -78,6 +78,8 @@ class ServerSession(private val context: Context) {
 
         fun errorMessage(code: String?): String = when (code) {
             "no_credits" -> "Bugünkü krediniz bitti, yarın yenilenecek."
+            "design_full" -> "Bu tasarımın kontenjanı doldu, başka bir tasarım seçin."
+            "design_not_found" -> "Bu tasarım artık yayında değil, başka bir tasarım seçin."
             "daily_limit" -> "Bugün çok yoğunuz, lütfen yarın tekrar deneyin."
             "busy" -> "Yapay zeka şu an yoğun, biraz sonra tekrar deneyin."
             "moderation" -> "Fotoğraf veya açıklama güvenlik filtresine takıldı. Krediniz iade edildi."

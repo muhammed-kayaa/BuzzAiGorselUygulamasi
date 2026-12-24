@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -22,6 +23,8 @@ import java.net.UnknownHostException
 
 data class StudioState(
     val concept: Concept,
+    /** Vitrinden seçilen referans; varsa konseptin yerine geçer. */
+    val design: Design? = null,
     val note: String = "",
     val format: OutputFormat = OutputFormat.ORIGINAL,
     val changeLevel: Int = DEFAULT_CHANGE_LEVEL,
@@ -29,10 +32,21 @@ data class StudioState(
     val resultUri: String? = null,
     val isGenerating: Boolean = false
 ) {
+    val title get() = design?.title ?: concept.title
+    val description
+        get() = if (design != null) "Ürünün bu tasarımın sahnesine yerleştirilir" else concept.mode.description
+
     companion object {
         const val DEFAULT_CHANGE_LEVEL = 30
     }
 }
+
+/** Vitrindeki tasarımlar. */
+data class LibraryState(
+    val designs: List<Design> = emptyList(),
+    val isLoading: Boolean = false,
+    val failed: Boolean = false
+)
 
 /**
  * Stüdyonun durumu ve üretim işi. Activity'ye bağlıdır; bu yüzden sekme değişince
@@ -56,6 +70,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /** Kalan günlük kredi; henüz sunucudan öğrenilmediyse null. */
     val credits: StateFlow<Credits?> get() = server.credits
 
+    private val _library = MutableStateFlow(LibraryState(designs = savedDesigns()))
+    val library: StateFlow<LibraryState> get() = _library
+
     // Konsept değişince artar: eski üretimin sonucu yeni konseptin ekranına düşmesin
     private var session = 0
 
@@ -64,6 +81,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         _state = MutableStateFlow(
             StudioState(
                 concept = Concept.fromTitle(prefs.getString(KEY_CONCEPT, null)),
+                design = fromJson<Design>(prefs.getString(KEY_DESIGN, null)),
                 note = prefs.getString(KEY_NOTE, null).orEmpty(),
                 format = OutputFormat.fromName(prefs.getString(KEY_FORMAT, null)),
                 changeLevel = prefs.getInt(KEY_CHANGE_LEVEL, StudioState.DEFAULT_CHANGE_LEVEL),
@@ -79,12 +97,15 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectConcept(concept: Concept) = startOver(StudioState(concept))
 
+    fun selectDesign(design: Design) = startOver(StudioState(Concept.FREE, design))
+
     fun reset() = startOver(StudioState(Concept.FREE))
 
     private fun startOver(fresh: StudioState) {
         session++
         prefs.edit()
             .putString(KEY_CONCEPT, fresh.concept.title)
+            .putString(KEY_DESIGN, fresh.design?.let { Gson().toJson(it) })
             .remove(KEY_NOTE).remove(KEY_FORMAT).remove(KEY_CHANGE_LEVEL)
             .remove(KEY_INPUT).remove(ImageStore.KEY_RESULT)
             .apply()
@@ -131,7 +152,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
-        val request = GenerationRequest(inputUri, current.concept, current.note, current.format, current.changeLevel)
+        val request = GenerationRequest(inputUri, current.concept, current.design, current.note, current.format, current.changeLevel)
         val startedIn = session
         _state.update { it.copy(isGenerating = true) }
         notifier.showProcessing()
@@ -146,9 +167,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 if (startedIn == session) {
                     prefs.edit().putString(ImageStore.KEY_RESULT, resultUri).apply()
                     _state.update { it.copy(resultUri = resultUri) }
-                    _messages.send("${current.concept.title} başarıyla uygulandı!")
+                    _messages.send("${current.title} başarıyla uygulandı!")
                 } else {
-                    _messages.send("${current.concept.title} görselin hazır, Geçmiş'te bulabilirsin.")
+                    _messages.send("${current.title} görselin hazır, Geçmiş'te bulabilirsin.")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -173,6 +194,27 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Son liste cihazda saklanır; internet yokken vitrin boş kalmaz. */
+    fun refreshDesigns() {
+        if (_library.value.isLoading) return
+        _library.update { it.copy(isLoading = true, failed = false) }
+        viewModelScope.launch {
+            try {
+                val list = server.bodyOf(server.call { RetrofitClient.instance.getDesigns(it) })
+                prefs.edit().putString(KEY_LIBRARY, Gson().toJson(list)).apply()
+                _library.value = LibraryState(list.designs)
+            } catch (e: IOException) {
+                Log.w("BuzzAI", "Tasarımlar alınamadı", e)
+                _library.update { it.copy(isLoading = false, failed = true) }
+            }
+        }
+    }
+
+    private fun savedDesigns() = fromJson<DesignList>(prefs.getString(KEY_LIBRARY, null))?.designs.orEmpty()
+
+    private inline fun <reified T> fromJson(json: String?): T? =
+        runCatching { Gson().fromJson(json, T::class.java) }.getOrNull()
+
     private fun readable(e: Exception): String = when (e) {
         is ServerException -> e.message.orEmpty()
         is UnknownHostException, is ConnectException, is SocketTimeoutException ->
@@ -182,6 +224,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         private const val KEY_CONCEPT = "SELECTED_STYLE_NAME"
+        private const val KEY_DESIGN = "STUDIO_TASARIM"
+        private const val KEY_LIBRARY = "TASARIM_LISTESI"
         private const val KEY_NOTE = "STUDIO_ACIKLAMA"
         private const val KEY_FORMAT = "STUDIO_BOYUT"
         private const val KEY_CHANGE_LEVEL = "STUDIO_DEGISIM"

@@ -7,6 +7,7 @@ BuzzAI, sıradan ürün veya portre fotoğraflarını saniyeler içinde yüksek 
 
 ## ✨ Temel Özellikler
 * **Dinamik AI Konsept Vitrini:** Yatay kaydırılabilir, görsel ağırlıklı keşif arayüzü.
+* **Referans Tasarım Kütüphanesi:** Ajansın panelden yüklediği tasarımlar sektöre göre listelenir; işletme seçip kendi ürünüyle uyarlar.
 * **Ürünü Koruyan Üretim:** Ürün konseptlerinde yalnızca arka plan ve ışık değişir (Stability AI Replace Background & Relight).
 * **Tarz Dönüşümü:** Cyberpunk ve Anime konseptlerinde fotoğraf baştan çizilir (Stable Diffusion 3, image-to-image).
 * **Stüdyo Ayarları:** Kare/Dikey/Story boyutları, değişim gücü ve kendi açıklamanı yazma.

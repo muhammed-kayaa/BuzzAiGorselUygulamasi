@@ -1,6 +1,6 @@
 # BuzzAI sunucusu
 
-Stability AI anahtarını saklar ve günlük krediyi takip eder. Uygulama yapay zekaya doğrudan değil, bu sunucu üzerinden ulaşır. Cloudflare Workers üzerinde çalışır.
+Stability AI anahtarını saklar, günlük krediyi takip eder ve ajansın referans tasarımlarını sunar. Uygulama yapay zekaya doğrudan değil, bu sunucu üzerinden ulaşır. Cloudflare Workers üzerinde çalışır.
 
 ## Kurulum (bir kez)
 
@@ -14,10 +14,11 @@ Gerekenler: [Node.js](https://nodejs.org) 22.19 veya üstü ve ücretsiz bir [Cl
    npx wrangler login
    ```
 
-2. Veritabanını oluşturun. Çıkan `database_id` değerini `wrangler.toml` içindeki sıfırların yerine yazın:
+2. Veritabanını ve görsel deposunu oluşturun. Çıkan `database_id` ve `id` değerlerini `wrangler.toml` içindeki sıfırların yerine yazın:
 
    ```bash
    npx wrangler d1 create buzzai
+   npx wrangler kv namespace create IMAGES
    ```
 
 3. Tabloları kurun ve sunucuyu yayınlayın. Sonunda `https://buzzai-server.<hesabınız>.workers.dev` adresi çıkar:
@@ -27,10 +28,11 @@ Gerekenler: [Node.js](https://nodejs.org) 22.19 veya üstü ve ücretsiz bir [Cl
    npm run deploy
    ```
 
-4. Stability anahtarını sunucuya ekleyin. Komut anahtarı sorar; hiçbir dosyaya yazmayın:
+4. Stability anahtarını ve panel parolasını sunucuya ekleyin. Komutlar değeri sorar; hiçbir dosyaya yazmayın. Panel parolası en az 12 karakter olmalı:
 
    ```bash
    npx wrangler secret put STABILITY_API_KEY
+   npx wrangler secret put ADMIN_PASSWORD
    ```
 
 5. Projenin ana klasöründeki `local.properties` dosyasına sunucu adresini ekleyin:
@@ -38,6 +40,16 @@ Gerekenler: [Node.js](https://nodejs.org) 22.19 veya üstü ve ücretsiz bir [Cl
    ```
    BUZZAI_SERVER_URL=https://buzzai-server.<hesabınız>.workers.dev
    ```
+
+## Tasarım paneli
+
+`https://buzzai-server.<hesabınız>.workers.dev/admin` adresini telefondan veya bilgisayardan açın. Yayınlanan tasarım uygulamada hemen görünür.
+
+- **Vitrin görseli:** İşletmenin uygulamada gördüğü tasarım.
+- **Ürünsüz arka plan:** Yapay zekanın örnek aldığı görsel. Eklemezseniz vitrin görseli kullanılır ve oradaki ürün sonuca karışabilir.
+- **En fazla kaç işletme:** Aynı tasarımın çok yayılmasını önler. Yalnızca başarılı üretimler sayılır.
+
+Yalnızca kullanım hakkı size ait görselleri yükleyin.
 
 ## Ayarlar
 
@@ -51,7 +63,7 @@ Gerekenler: [Node.js](https://nodejs.org) 22.19 veya üstü ve ücretsiz bir [Cl
 
 ## Bilgisayarda deneme
 
-`server/.dev.vars` dosyasına `STABILITY_API_KEY=...` yazın (git'e girmez) ve `npm run dev` çalıştırın. Emülatör için `BUZZAI_SERVER_URL=http://10.0.2.2:8787` kullanın.
+`server/.dev.vars` dosyasına `STABILITY_API_KEY=...` ve `ADMIN_PASSWORD=...` satırlarını yazın (git'e girmez) ve `npm run dev` çalıştırın. Emülatör için `BUZZAI_SERVER_URL=http://10.0.2.2:8787` kullanın.
 
 Testler: `npm test`
 
@@ -61,6 +73,7 @@ Testler: `npm test`
 |---|---|
 | `POST /v1/register` | Cihazı kaydeder, hesap anahtarı ve krediyi döner |
 | `GET /v1/credits` | Kalan kredi |
+| `GET /v1/designs` | Yayındaki tasarımlar |
 | `POST /v1/generations` | Üretimi başlatır: 200 görsel, 202 iş numarası |
 | `GET /v1/generations/{id}` | 202 sürüyor, 200 görsel |
 

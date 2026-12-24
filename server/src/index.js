@@ -1,4 +1,7 @@
-// BuzzAI sunucusu: Stability anahtarını saklar, günlük krediyi takip eder.
+// BuzzAI sunucusu: Stability anahtarını saklar, günlük krediyi takip eder, tasarım kütüphanesini sunar.
+import { adminPage } from "./admin-page.js";
+import { adminRoute, designForGeneration, getImage, listDesigns, recordUse } from "./designs.js";
+import { ApiError, countUp, ipKey, json, readForm, sha256, today, toHex } from "./http.js";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_PROMPT_LENGTH = 1000;
@@ -24,6 +27,13 @@ async function route(request, env) {
     const user = await authenticate(request, env);
     return json(creditsOf(user, env));
   }
+  if (endpoint === "GET /v1/designs") return listDesigns(await authenticate(request, env), env);
+  if (endpoint === "GET /admin") return adminPage();
+  if (pathname.startsWith("/v1/admin/")) return adminRoute(request, env, endpoint);
+
+  const image = endpoint.match(/^GET \/v1\/images\/([0-9a-f-]{36})$/);
+  if (image) return getImage(env, image[1]);
+
   if (endpoint === "POST /v1/generations") return createGeneration(request, env);
 
   const job = endpoint.match(/^GET \/v1\/generations\/([0-9a-f-]{36})$/);
@@ -47,9 +57,7 @@ async function register(request, env) {
     .bind(tokenHash, deviceHash).first();
 
   if (!user) {
-    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
-    // IP adresinin kendisi saklanmaz
-    const allowed = await countUp(env, `ip:${await sha256(`${env.STABILITY_API_KEY}:${ip}`)}`, env.NEW_DEVICES_PER_IP);
+    const allowed = await countUp(env, await ipKey(request, env, "ip"), env.NEW_DEVICES_PER_IP);
     if (!allowed) throw new ApiError(429, "too_many_devices");
     await env.DB.prepare("DELETE FROM counters WHERE day < ?").bind(today()).run();
 
@@ -99,28 +107,20 @@ async function refund(env, userId, day) {
   await env.DB.prepare("UPDATE counters SET count = count - 1 WHERE key = 'global' AND day = ? AND count > 0").bind(day).run();
 }
 
-/** Sayacı artırır; sınır dolduysa artırmaz ve false döner. */
-async function countUp(env, key, limit, day = today()) {
-  const row = await env.DB.prepare(
-    `INSERT INTO counters (key, day, count) SELECT ?1, ?2, 1 WHERE ?3 > 0
-     ON CONFLICT (key, day) DO UPDATE SET count = count + 1 WHERE count < ?3 RETURNING count`
-  ).bind(key, day, Number(limit)).first();
-  return row !== null;
-}
-
 // --- Üretim ---
 
 async function createGeneration(request, env) {
   const user = await authenticate(request, env);
   if (Number(request.headers.get("Content-Length") ?? 0) > MAX_IMAGE_BYTES) throw new ApiError(413, "image_too_large");
-  const input = readInput(await request.formData().catch(() => { throw new ApiError(400, "bad_request"); }));
+  const input = readInput(await readForm(request));
+  const design = input.designId ? await designForGeneration(user, env, input.designId) : null;
 
   const day = today();
   const credits = await spendCredit(user, env, day);
   try {
     return input.mode === "restyle"
       ? await restyle(env, input, credits)
-      : await replaceBackground(env, input, credits, user, day);
+      : await replaceBackground(env, input, design, credits, user, day);
   } catch (e) {
     await refund(env, user.id, day);
     throw e;
@@ -131,15 +131,18 @@ function readInput(form) {
   const image = form.get("image");
   const mode = form.get("mode");
   const prompt = form.get("prompt");
+  const designId = form.get("design_id");
   const changeLevel = Number(form.get("change_level") ?? NaN);
 
   const valid = image instanceof File && image.size > 0
     && (mode === "background" || mode === "restyle")
-    && typeof prompt === "string" && prompt.trim() !== "" && prompt.length <= MAX_PROMPT_LENGTH
+    && typeof prompt === "string" && prompt.length <= MAX_PROMPT_LENGTH
+    // Referans tasarımla üretimde açıklama isteğe bağlıdır
+    && (designId ? mode === "background" : prompt.trim() !== "")
     && changeLevel >= 0 && changeLevel <= 100;
   if (!valid) throw new ApiError(400, "bad_request");
   if (image.size > MAX_IMAGE_BYTES) throw new ApiError(413, "image_too_large");
-  return { image, mode, prompt, change: changeLevel / 100 };
+  return { image, mode, prompt: prompt.trim(), designId, change: changeLevel / 100 };
 }
 
 /** Fotoğrafı baştan çizer; görsel aynı cevapta döner. */
@@ -155,11 +158,13 @@ async function restyle(env, input, credits) {
   return imageResponse(response, credits);
 }
 
-/** Ürünü korur, arka planı ve ışığı değiştirir; sonuç sonradan sorulur. */
-async function replaceBackground(env, input, credits, user, day) {
+/** Ürünü korur, arka planı ve ışığı (varsa referans tasarıma göre) değiştirir; sonuç sonradan sorulur. */
+async function replaceBackground(env, input, design, credits, user, day) {
+  const prompt = [input.prompt, design?.prompt].filter(Boolean).join(". ");
   const response = await stability(env, "/v2beta/stable-image/edit/replace-background-and-relight", "application/json", {
     subject_image: input.image,
-    background_prompt: input.prompt,
+    ...(prompt && { background_prompt: prompt }),
+    ...(design && { background_reference: design.image }),
     preserve_original_subject: (1 - 0.5 * input.change).toFixed(2),
     output_format: "png",
   });
@@ -168,8 +173,8 @@ async function replaceBackground(env, input, credits, user, day) {
   const upstreamId = (await response.json()).id;
   if (!upstreamId) throw new ApiError(502, "upstream_error");
   const id = crypto.randomUUID();
-  await env.DB.prepare("INSERT INTO jobs (id, user_id, upstream_id, day) VALUES (?, ?, ?, ?)")
-    .bind(id, user.id, upstreamId, day).run();
+  await env.DB.prepare("INSERT INTO jobs (id, user_id, upstream_id, day, design_id) VALUES (?, ?, ?, ?, ?)")
+    .bind(id, user.id, upstreamId, day, design?.id ?? null).run();
   return json({ id, ...credits }, 202);
 }
 
@@ -184,7 +189,10 @@ async function getGeneration(request, env, id) {
   if (response.status === 202 || response.status === 429 || response.status >= 500) {
     return json({ id, ...creditsOf(user, env) }, 202);
   }
-  if (response.ok) return imageResponse(response, creditsOf(user, env));
+  if (response.ok) {
+    await recordUse(env, job.design_id, user.id);
+    return imageResponse(response, creditsOf(user, env));
+  }
 
   // Kesin başarısızlık: krediyi yalnızca bir kez geri ver
   const error = await upstreamError(response);
@@ -211,21 +219,6 @@ async function upstreamError(response) {
   return new ApiError(502, "upstream_error");
 }
 
-// --- Yardımcılar ---
-
-class ApiError extends Error {
-  constructor(status, code) {
-    super(code);
-    this.status = status;
-    this.code = code;
-  }
-}
-
-/** Türkiye saatine göre gün (UTC+3): krediler Türkiye'de gece yarısı yenilenir. */
-const today = () => new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
-
-const json = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
-
 const imageResponse = (upstream, credits) => new Response(upstream.body, {
   headers: {
     "Content-Type": "image/png",
@@ -233,8 +226,3 @@ const imageResponse = (upstream, credits) => new Response(upstream.body, {
     "X-Credits-Remaining": String(credits.remaining),
   },
 });
-
-const toHex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-
-const sha256 = async (text) =>
-  toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));

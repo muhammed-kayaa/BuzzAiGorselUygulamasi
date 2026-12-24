@@ -18,3 +18,8 @@ database_name = "buzzai"
 # "npx wrangler d1 create buzzai" komutunun verdiği kimliği buraya yaz
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "IMAGES"
+# "npx wrangler kv namespace create IMAGES" komutunun verdiği kimliği buraya yaz
+id = "00000000000000000000000000000000"

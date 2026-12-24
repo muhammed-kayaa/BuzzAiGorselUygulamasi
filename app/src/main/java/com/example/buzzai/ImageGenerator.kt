@@ -20,11 +20,18 @@ import java.io.IOException
 data class GenerationRequest(
     val inputUri: String,
     val concept: Concept,
+    /** Seçildiyse konsept yerine bu referans kullanılır. */
+    val design: Design?,
     val note: String,
     val format: OutputFormat,
     /** 0-100: düşükse orijinale yakın, yüksekse daha farklı. */
     val changeLevel: Int
-)
+) {
+    val mode get() = if (design != null) GenerationMode.BACKGROUND else concept.mode
+
+    /** Referansın sahne tarifi sunucuda eklenir. */
+    val prompt get() = if (design != null) note.trim() else concept.promptWith(note)
+}
 
 /** Fotoğrafı hazırlar, sunucuya gönderir ve sonucu kaydeder. Arka plan thread'inde çağrılır. */
 class ImageGenerator(
@@ -44,9 +51,10 @@ class ImageGenerator(
             api.createGeneration(
                 auth = auth,
                 image = image,
-                mode = textPart(request.concept.mode.apiName),
-                prompt = textPart(request.concept.promptWith(request.note)),
-                changeLevel = textPart(request.changeLevel.toString())
+                mode = textPart(request.mode.apiName),
+                prompt = textPart(request.prompt),
+                changeLevel = textPart(request.changeLevel.toString()),
+                designId = request.design?.let { textPart(it.id) }
             )
         }
         val body = session.bodyOf(created)
@@ -93,7 +101,7 @@ class ImageGenerator(
             val source = load.get()
             val target = request.format.size ?: ImageSizing.targetSize(source.width, source.height)
             // Arka plan zaten değişeceği için ürün kırpılmaz, etrafı doldurulur
-            val keepWhole = request.format != OutputFormat.ORIGINAL && request.concept.mode == GenerationMode.BACKGROUND
+            val keepWhole = request.format != OutputFormat.ORIGINAL && request.mode == GenerationMode.BACKGROUND
             return if (keepWhole) fitInside(source, target) else cropTo(source, target)
         } finally {
             glide.clear(load)
