@@ -6,11 +6,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
+import android.widget.ImageView
 import kotlin.math.abs
 
 /**
@@ -26,8 +28,8 @@ class CompareView @JvmOverloads constructor(context: Context, attrs: AttributeSe
             update()
         }
 
-    /** Çizginin yeri: 0 sol, 1 sağ. */
-    var position = 0.5f
+    /** Çizginin görseldeki yeri: 0 sol, 1 sağ. Bitmiş tasarımın tamamı görünerek açılır. */
+    var position = 0f
         private set
 
     private val density = resources.displayMetrics.density
@@ -52,23 +54,33 @@ class CompareView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         update()
     }
 
+    /** Görselin ekranda kapladığı alan; kenarlardaki boşluğa çizgi çekilmez. */
+    private fun picture(): RectF {
+        val image = getChildAt(0) as? ImageView
+        val drawable = image?.drawable ?: return RectF(0f, 0f, width.toFloat(), height.toFloat())
+        return RectF(0f, 0f, drawable.intrinsicWidth.toFloat(), drawable.intrinsicHeight.toFloat()).also { image.imageMatrix.mapRect(it) }
+    }
+
+    private fun lineX() = picture().let { it.left + it.width() * position }
+
     private fun update() {
         before?.visibility = if (isComparing) VISIBLE else GONE
-        before?.clipBounds = Rect(0, 0, (width * position).toInt(), height)
+        before?.clipBounds = Rect(0, 0, lineX().toInt(), height)
         invalidate()
     }
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
         if (!isComparing) return
-        val x = width * position
-        canvas.drawLine(x, 0f, x, height.toFloat(), linePaint)
-        canvas.drawCircle(x, height / 2f, 12 * density, linePaint)
+        val picture = picture()
+        val x = lineX()
+        canvas.drawLine(x, picture.top, x, picture.bottom, linePaint)
+        canvas.drawCircle(x, picture.centerY(), 12 * density, linePaint)
 
+        // Yazı, ancak kendi tarafı yeterince açılınca görünür; tasarımın üstünü boşuna kapatmaz
         val margin = 12 * density
-        val baseline = height - margin
-        canvas.drawText("Önce", margin, baseline, labelPaint)
-        canvas.drawText("Sonra", width - margin - labelPaint.measureText("Sonra"), baseline, labelPaint)
+        val label = labelPaint.measureText("Önce")
+        if (x - picture.left > label + 2 * margin) canvas.drawText("Önce", x - margin - label, picture.bottom - margin, labelPaint)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -91,7 +103,8 @@ class CompareView @JvmOverloads constructor(context: Context, attrs: AttributeSe
     }
 
     private fun moveTo(x: Float) {
-        position = (x / width).coerceIn(0f, 1f)
+        val picture = picture()
+        position = ((x - picture.left) / picture.width()).coerceIn(0f, 1f)
         update()
     }
 }

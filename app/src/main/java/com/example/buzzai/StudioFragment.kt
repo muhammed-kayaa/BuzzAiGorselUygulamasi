@@ -10,6 +10,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -24,13 +25,16 @@ import com.bumptech.glide.Glide
 import com.example.buzzai.databinding.FragmentStudioBinding
 import kotlinx.coroutines.launch
 
-/** Seçilen tasarıma ürün fotoğrafı eklenen ve üretimin başlatıldığı sayfa. */
+/** İşletmenin ürününü, yazısını ve logosunu verip seçtiği tasarımın kendine özel halini ürettiği sayfa. */
 class StudioFragment : PageFragment() {
 
     private var _binding: FragmentStudioBinding? = null
     private val binding get() = _binding!!
 
     private val viewModel by lazy { ViewModelProvider(requireActivity())[StudioViewModel::class.java] }
+
+    private val brand by lazy { ViewModelProvider(requireActivity())[BrandViewModel::class.java] }
+    private lateinit var fields: TextFields
 
     /** Kendiliğinden açılmış son sonuç; geri dönünce yeniden açılmasın. */
     private var openedResult: String? = null
@@ -42,7 +46,7 @@ class StudioFragment : PageFragment() {
 
     // İzin verilmese de üretim yapılır, sadece bildirim gösterilmez
     private val askNotificationPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.generate() }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.generate(brand.brand.value) }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentStudioBinding.inflate(inflater, container, false)
@@ -53,7 +57,13 @@ class StudioFragment : PageFragment() {
         super.onViewCreated(view, savedInstanceState)
         openedResult = if (savedInstanceState == null) viewModel.state.value.resultUri else savedInstanceState.getString(KEY_OPENED)
         showsDetails = savedInstanceState?.getBoolean(KEY_DETAILS) ?: showsDetails
-        takeColorsFrom(viewModel.state.value.poster.image)
+        viewModel.state.value.design?.let {
+            takeColorsFrom(it.imageUrl)
+            Glide.with(this).load(it.imageUrl).centerCrop().into(binding.ivPoster)
+        }
+        fields = TextFields(binding.fields, viewModel::editText)
+        fields.fill(viewModel.state.value.spec)
+        binding.btnBrand.setOnClickListener { openOnTop(BrandFragment()) }
 
         binding.cardInput.setOnClickListener { pickPhoto() }
         binding.btnCreate.setOnClickListener { if (viewModel.state.value.inputUri == null) pickPhoto() else create() }
@@ -81,9 +91,18 @@ class StudioFragment : PageFragment() {
                 viewModel.refreshCredits()
                 launch { viewModel.state.collect { render(it) } }
                 launch {
+                    brand.brand.collect {
+                        binding.btnBrand.text = when {
+                            it.isEmpty -> "Logonu ve iletişim bilgilerini ekle"
+                            it.logo == null -> "Logonu ekle"
+                            else -> "Logo ve iletişim bilgilerin eklenecek"
+                        }
+                    }
+                }
+                launch {
                     viewModel.credits.collect {
                         binding.tvCredits.isInvisible = it == null
-                        binding.tvCredits.text = "Bugün ${it?.remaining} hakkın var, bu tasarım 1 hak kullanır"
+                        binding.tvCredits.text = "Bugün ${it?.remaining} hakkın var, bu tasarım 1 hak kullanır. Yazıyı sonradan değiştirmek ücretsiz."
                     }
                 }
             }
@@ -94,13 +113,18 @@ class StudioFragment : PageFragment() {
         pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
 
     private fun create() {
+        val missing = fields.askForMissing(viewModel.state.value.spec)
+        if (missing != null) {
+            Toast.makeText(requireContext(), missing, Toast.LENGTH_LONG).show()
+            return
+        }
         if (shouldAskNotificationPermission()) askNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        else viewModel.generate()
+        else viewModel.generate(brand.brand.value)
     }
 
     private fun render(state: StudioState) {
         binding.topBar.tvBarTitle.text = state.title
-        Glide.with(this).load(state.poster.image).centerCrop().into(binding.ivPoster)
+        fields.show(state.spec)
         formatChips.forEach { (chipId, format) -> if (format == state.format) binding.chipGroupFormat.check(chipId) }
         binding.sliderChange.value = state.changeLevel.toFloat()
         // Yazarken imleç başa dönmesin diye sadece dışarıdan değişince yazılır

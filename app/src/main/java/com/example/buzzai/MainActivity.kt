@@ -128,7 +128,7 @@ class MainActivity : AppCompatActivity() {
         binding.bottomNav.isVisible = hasBars
 
         val state = studio.state.value
-        val unfinished = state.isGenerating || (state.inputUri != null && state.resultUri == null)
+        val unfinished = state.isGenerating || (state.design != null && state.inputUri != null && state.resultUri == null)
         binding.tvStudioStrip.isVisible = hasBars && unfinished
         binding.tvStudioStrip.text = if (state.isGenerating) "${state.generatingTitle} hazırlanıyor" else "${state.title} yarım kaldı, devam et"
     }

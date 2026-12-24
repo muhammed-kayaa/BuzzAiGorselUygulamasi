@@ -63,42 +63,75 @@
         android:clipChildren="false" />
 
     <LinearLayout
+        android:id="@+id/layoutEmpty"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="20dp">
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="20dp"
+        android:visibility="gone">
 
         <TextView
-            android:id="@+id/btnSector"
+            android:id="@+id/tvEmpty"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:drawableEnd="@drawable/ic_down"
-            android:drawablePadding="4dp"
-            android:gravity="center_vertical"
-            android:minHeight="48dp"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            tools:text="Kafe" />
+            android:gravity="center"
+            android:textSize="22sp"
+            android:textStyle="bold" />
 
-        <Space
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/tvPosition"
-            android:layout_width="wrap_content"
+        <Button
+            android:id="@+id/btnRetry"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textSize="16sp"
-            tools:text="3 / 24" />
+            android:layout_marginTop="20dp"
+            android:text="Tekrar dene"
+            android:visibility="gone" />
     </LinearLayout>
 
-    <Button
-        android:id="@+id/btnTry"
+    <LinearLayout
+        android:id="@+id/layoutBottom"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="20dp"
-        android:text="Ürünümle dene" />
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="20dp">
+
+            <TextView
+                android:id="@+id/btnSector"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:drawableEnd="@drawable/ic_down"
+                android:drawablePadding="4dp"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                tools:text="Kafe" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/tvPosition"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="16sp"
+                tools:text="3 / 24" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnTry"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="20dp"
+            android:text="Ürünümle dene" />
+    </LinearLayout>
 </LinearLayout>

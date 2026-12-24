@@ -22,11 +22,11 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
 data class StudioState(
-    val concept: Concept,
-    /** Ajansın yayınladığı tasarım; varsa hazır tasarımın yerine geçer. */
+    /** Vitrinden seçilen tasarım; henüz seçilmediyse null. */
     val design: Design? = null,
+    val spec: DesignSpec = DesignSpec(),
     val note: String = "",
-    val format: OutputFormat = OutputFormat.ORIGINAL,
+    val format: OutputFormat = OutputFormat.PORTRAIT,
     val changeLevel: Int = DEFAULT_CHANGE_LEVEL,
     val inputUri: String? = null,
     val resultUri: String? = null,
@@ -34,8 +34,7 @@ data class StudioState(
     val generatingTitle: String? = null
 ) {
     val isGenerating get() = generatingTitle != null
-    val title get() = design?.title ?: concept.title
-    val poster get() = design?.let { Poster.of(it) } ?: Poster.of(concept)
+    val title get() = design?.title.orEmpty()
 
     companion object {
         const val DEFAULT_CHANGE_LEVEL = 30
@@ -47,10 +46,7 @@ data class LibraryState(
     val designs: List<Design> = emptyList(),
     val isLoading: Boolean = false,
     val failed: Boolean = false
-) {
-    /** Ajans tasarım yayınlayana kadar hazır tasarımlar gösterilir. */
-    val posters get() = if (designs.isEmpty()) Concept.entries.map { Poster.of(it) } else designs.map { Poster.of(it) }
-}
+)
 
 /**
  * Stüdyonun durumu ve üretim işi. Activity'ye bağlıdır; bu yüzden sekme değişince
@@ -81,15 +77,15 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     var shownSector: String? = null
     var shownPoster: String? = null
 
-    // Konsept değişince artar: eski üretimin sonucu yeni konseptin ekranına düşmesin
+    // Tasarım değişince artar: eski üretimin sonucu yeni tasarımın ekranına düşmesin
     private var session = 0
 
     init {
         store.migrateFromCache()
         _state = MutableStateFlow(
             StudioState(
-                concept = Concept.fromTitle(prefs.getString(KEY_CONCEPT, null)),
                 design = fromJson<Design>(prefs.getString(KEY_DESIGN, null)),
+                spec = fromJson<DesignSpec>(prefs.getString(KEY_SPEC, null)) ?: DesignSpec(),
                 note = prefs.getString(KEY_NOTE, null).orEmpty(),
                 format = OutputFormat.fromName(prefs.getString(KEY_FORMAT, null)),
                 changeLevel = prefs.getInt(KEY_CHANGE_LEVEL, StudioState.DEFAULT_CHANGE_LEVEL),
@@ -103,17 +99,20 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private fun savedFile(key: String) =
         prefs.getString(key, null)?.takeIf { ImageStore.existingFile(it) != null }
 
-    fun select(poster: Poster) = startOver(StudioState(poster.concept ?: Concept.STRAWBERRY, poster.design))
-
-    private fun startOver(fresh: StudioState) {
+    fun select(design: Design) {
         session++
+        val fresh = StudioState(design, DesignSpec(style = design.text ?: TextStyle()))
         prefs.edit()
-            .putString(KEY_CONCEPT, fresh.concept.title)
-            .putString(KEY_DESIGN, fresh.design?.let { Gson().toJson(it) })
-            .remove(KEY_NOTE).remove(KEY_FORMAT).remove(KEY_CHANGE_LEVEL)
+            .putString(KEY_DESIGN, Gson().toJson(design))
+            .remove(KEY_SPEC).remove(KEY_NOTE).remove(KEY_FORMAT).remove(KEY_CHANGE_LEVEL)
             .remove(KEY_INPUT).remove(ImageStore.KEY_RESULT)
             .apply()
         _state.update { fresh.copy(generatingTitle = it.generatingTitle) }
+    }
+
+    fun editText(change: (DesignSpec) -> DesignSpec) {
+        _state.update { it.copy(spec = change(it.spec)) }
+        prefs.edit().putString(KEY_SPEC, Gson().toJson(_state.value.spec)).apply()
     }
 
     fun setNote(note: String) {
@@ -147,16 +146,18 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun generate() {
+    /** Görseli üretir, işletmenin yazısını ve logosunu yerleştirir; sonuç paylaşmaya hazırdır. */
+    fun generate(brand: BrandKit) {
         val current = _state.value
         if (current.isGenerating) return
+        val design = current.design ?: return
         val inputUri = current.inputUri
         if (inputUri == null) {
             _messages.trySend("Önce ürününün fotoğrafını seç.")
             return
         }
 
-        val request = GenerationRequest(inputUri, current.concept, current.design, current.note, current.format, current.changeLevel)
+        val request = GenerationRequest(inputUri, design, current.note, current.format, current.changeLevel, current.spec)
         val startedIn = session
         _state.update { it.copy(generatingTitle = current.title) }
         notifier.showProcessing()
@@ -164,7 +165,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             var succeeded = false
             try {
-                val resultUri = withContext(Dispatchers.IO) { generator.generate(request) }
+                val resultUri = withContext(Dispatchers.IO) { finish(generator.generate(request), brand, current.spec) }
                 store.addToHistory(resultUri)
                 succeeded = true
 
@@ -183,6 +184,18 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             }
             refreshCredits()
         }
+    }
+
+    /** Yazılar yerleştirilemezse hakkı harcanmış görsel kaybolmaz, yazısız hali verilir. */
+    private suspend fun finish(imageUri: String, brand: BrandKit, spec: DesignSpec): String = try {
+        val source = ImageStore.decode(imageUri) ?: throw IOException("Görsel açılamadı")
+        store.saveDesign(DesignRenderer(source, brand.logoBitmap(), brand, spec, getApplication()).render(), imageUri, spec)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e("BuzzAI", "Yazılar yerleştirilemedi", e)
+        _messages.send("Görsel hazır ama yazılar eklenemedi. Sonuç ekranından ekleyebilirsin.")
+        imageUri
     }
 
     /** Silinen görsel stüdyoda da gösterilmesin. */
@@ -232,7 +245,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
-        private const val KEY_CONCEPT = "SELECTED_STYLE_NAME"
+        private const val KEY_SPEC = "STUDIO_YAZILAR"
         private const val KEY_DESIGN = "STUDIO_TASARIM"
         private const val KEY_LIBRARY = "TASARIM_LISTESI"
         private const val KEY_NOTE = "STUDIO_ACIKLAMA"

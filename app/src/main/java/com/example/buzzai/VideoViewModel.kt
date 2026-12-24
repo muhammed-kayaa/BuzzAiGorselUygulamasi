@@ -46,7 +46,7 @@ class VideoViewModel(app: Application) : AndroidViewModel(app) {
     /** Görsel açılamazsa null. */
     suspend fun scene(imageUri: String, brand: BrandKit, spec: DesignSpec, motion: Motion, seconds: Int): VideoScene? {
         val ready = renderer ?: withContext(Dispatchers.IO) {
-            ImageStore.decode(imageUri, MAX_SIDE)?.let { DesignRenderer(it, brand.logoBitmap(), brand, spec) }
+            ImageStore.decode(imageUri, MAX_SIDE)?.let { DesignRenderer(it, brand.logoBitmap(), brand, spec, getApplication()) }
         }?.also { renderer = it }
         return ready?.let { VideoScene(it, motion, seconds * 1000L) }
     }
@@ -61,7 +61,7 @@ class VideoViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.Default) {
                     // Önizleme aynı anda çizdiği için kayıt kendi kopyasını kullanır
                     val source = ImageStore.decode(imageUri, MAX_SIDE) ?: throw IOException("Görsel bulunamadı")
-                    val scene = VideoScene(DesignRenderer(source, brand.logoBitmap(), brand, spec), motion, seconds * 1000L)
+                    val scene = VideoScene(DesignRenderer(source, brand.logoBitmap(), brand, spec, getApplication()), motion, seconds * 1000L)
                     VideoEncoder(scene).encode(file) { percent ->
                         ensureActive()
                         _state.update { it.copy(progress = percent) }

@@ -47,6 +47,7 @@ Gerekenler: [Node.js](https://nodejs.org) 22.19 veya üstü ve ücretsiz bir [Cl
 
 - **Vitrin görseli:** İşletmenin uygulamada gördüğü tasarım.
 - **Ürünsüz arka plan:** Yapay zekanın örnek aldığı görsel. Eklemezseniz vitrin görseli kullanılır ve oradaki ürün sonuca karışabilir.
+- **İşletmenin yazısı:** Uygulama başlığı, fiyatı ve logoyu burada seçilen yere, yazı tipine ve renge göre yerleştirir. Tasarımınızdaki yazıya en yakın olanı seçin.
 - **En fazla kaç işletme:** Aynı tasarımın çok yayılmasını önler. Yalnızca başarılı üretimler sayılır.
 
 Yalnızca kullanım hakkı size ait görselleri yükleyin.

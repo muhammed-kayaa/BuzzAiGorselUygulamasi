@@ -34,8 +34,7 @@ interface ApiService {
         @Part("mode") mode: RequestBody,
         @Part("prompt") prompt: RequestBody,
         @Part("change_level") changeLevel: RequestBody,
-        @Part("design_id") designId: RequestBody?,
-        @Part reference: MultipartBody.Part?
+        @Part("design_id") designId: RequestBody
     ): Response<ResponseBody>
 
     /** 200: görsel hazır, 202: hâlâ işleniyor. */
@@ -65,7 +64,9 @@ data class Design(
     @SerializedName("sector") val sector: String,
     @SerializedName("image") val image: String,
     /** false: kontenjanı başka işletmeler doldurdu. */
-    @SerializedName("available") val available: Boolean
+    @SerializedName("available") val available: Boolean,
+    /** Ajansın seçtiği yazı stili; eski kayıtlarda yoktur. */
+    @SerializedName("text") val text: TextStyle? = null
 ) {
     val imageUrl: String get() = BuildConfig.SERVER_URL.trimEnd('/') + image
 }

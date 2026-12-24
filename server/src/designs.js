@@ -4,11 +4,19 @@ import { ApiError, countUp, ipKey, json, readForm, sha256, today } from "./http.
 const MAX_DESIGN_IMAGE_BYTES = 3 * 1024 * 1024;
 const MAX_FAILED_LOGINS = 20;
 
+/** Yazı stilinin seçenekleri; ilki varsayılandır. */
+const TEXT_STYLE = {
+  text_position: ["bottom", "top"],
+  text_align: ["left", "center"],
+  text_font: ["strong", "modern", "elegant"],
+  text_tone: ["light", "dark"],
+};
+
 // --- Uygulama ---
 
 export async function listDesigns(user, env) {
   const { results } = await env.DB.prepare(
-    `SELECT d.id, d.title, d.sector, d.image_id,
+    `SELECT d.id, d.title, d.sector, d.image_id, d.text_position, d.text_align, d.text_font, d.text_tone,
        d.max_businesses IS NULL
          OR (SELECT COUNT(*) FROM design_uses WHERE design_id = d.id) < d.max_businesses
          OR EXISTS (SELECT 1 FROM design_uses WHERE design_id = d.id AND user_id = ?) AS available
@@ -17,6 +25,7 @@ export async function listDesigns(user, env) {
   return json({
     designs: results.map((d) => ({
       id: d.id, title: d.title, sector: d.sector, image: `/v1/images/${d.image_id}`, available: d.available === 1,
+      text: { position: d.text_position, align: d.text_align, font: d.text_font, tone: d.text_tone },
     })),
   });
 }
@@ -101,7 +110,10 @@ async function adminList(env) {
 
 async function createDesign(request, env) {
   const form = await readForm(request);
-  const fields = readFields(Object.fromEntries(["title", "sector", "prompt", "max_businesses", "published"].map((k) => [k, form.get(k) ?? ""])));
+  const fields = readFields({
+    ...Object.fromEntries(["title", "sector", "prompt", "max_businesses", "published"].map((k) => [k, form.get(k) ?? ""])),
+    ...Object.fromEntries(Object.entries(TEXT_STYLE).map(([k, options]) => [k, form.get(k) ?? options[0]])),
+  });
   if (!fields.title || !fields.sector) throw new ApiError(400, "bad_request");
 
   const background = form.get("background");
@@ -110,9 +122,10 @@ async function createDesign(request, env) {
 
   const id = crypto.randomUUID();
   await env.DB.prepare(
-    `INSERT INTO designs (id, title, sector, prompt, image_id, background_id, max_businesses, published)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).bind(id, fields.title, fields.sector, fields.prompt, imageId, backgroundId, fields.max_businesses, fields.published).run();
+    `INSERT INTO designs (id, title, sector, prompt, image_id, background_id, max_businesses, published, ${Object.keys(TEXT_STYLE).join(", ")})
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(id, fields.title, fields.sector, fields.prompt, imageId, backgroundId, fields.max_businesses, fields.published,
+    ...Object.keys(TEXT_STYLE).map((k) => fields[k])).run();
   return json({ id }, 201);
 }
 
@@ -163,6 +176,11 @@ function readFields(input) {
     const value = empty ? null : Number(input.max_businesses);
     if (!empty && !(Number.isInteger(value) && value > 0)) throw new ApiError(400, "bad_request");
     fields.max_businesses = value;
+  }
+  for (const [name, options] of Object.entries(TEXT_STYLE)) {
+    if (input[name] === undefined) continue;
+    if (!options.includes(input[name])) throw new ApiError(400, "bad_request");
+    fields[name] = input[name];
   }
   if (input.published !== undefined) fields.published = input.published === true || input.published === "true" ? 1 : 0;
   return fields;

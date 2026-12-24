@@ -19,7 +19,7 @@ class VideoEncoderTest {
     fun encodesPlayableVideo() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val photo = Bitmap.createBitmap(768, 1344, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
-        val renderer = DesignRenderer(photo, null, BrandKit(), DesignSpec())
+        val renderer = DesignRenderer(photo, null, BrandKit(), DesignSpec(), context)
         val file = File(context.cacheDir, "test.mp4")
         var progress = 0
 

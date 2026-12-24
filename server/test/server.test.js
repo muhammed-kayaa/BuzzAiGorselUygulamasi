@@ -173,7 +173,8 @@ test("panelden eklenen tasarım uygulamada görünür ve üretimde referans olur
   const token = await tokenOf(1);
   const { id } = await (await addDesign({ background: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 7])]) })).json();
   const [design] = await designs(token);
-  assert.deepEqual({ ...design, image: "" }, { id, title: "Çilekli Yaz", sector: "Kafe", image: "", available: true });
+  assert.deepEqual({ ...design, image: "" }, { id, title: "Çilekli Yaz", sector: "Kafe", image: "", available: true,
+    text: { position: "bottom", align: "left", font: "strong", tone: "light" } });
   const image = await call(design.image);
   assert.equal(image.headers.get("Content-Type"), "image/jpeg");
   assert.deepEqual(new Uint8Array(await image.arrayBuffer()), JPEG);
@@ -246,12 +247,12 @@ test("panel hatalı bilgiyi kabul etmez", async () => {
   }
 });
 
-test("uygulamadaki hazır tasarımın görseli referans olarak iletilir", async () => {
+test("tasarımın yazı stili panelden seçilir ve uygulamaya gider", async () => {
   const token = await tokenOf(1);
-  reply = () => Response.json({ id: "up1" });
-  const reference = new Blob([JPEG]);
-  assert.equal((await generate(token, { mode: "background", reference })).status, 202);
-  assert.deepEqual(new Uint8Array(await calls[0].form.get("background_reference").arrayBuffer()), JPEG);
-  assert.equal((await generate(token, { mode: "restyle", reference })).status, 400);
-  assert.equal((await generate(token, { mode: "background", reference: "metin" })).status, 400);
+  const { id } = await (await addDesign({ text_position: "top", text_align: "center", text_font: "elegant", text_tone: "dark" })).json();
+  assert.deepEqual((await designs(token))[0].text, { position: "top", align: "center", font: "elegant", tone: "dark" });
+  const change = (body) => call(`/v1/admin/designs/${id}`, null, { method: "PATCH", body: JSON.stringify(body), password: PASSWORD });
+  assert.equal((await change({ text_font: "strong" })).status, 200);
+  assert.equal((await designs(token))[0].text.font, "strong");
+  assert.equal((await change({ text_font: "comic" })).status, 400);
 });

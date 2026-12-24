@@ -7,8 +7,9 @@ BuzzAI, sıradan ürün veya portre fotoğraflarını saniyeler içinde yüksek 
 
 ## ✨ Temel Özellikler
 * **Renkli Afiş Vitrini:** Tasarımlar yana kaydırılır, bütün sayfa ortadaki afişin rengini alır (`PageColors`).
-* **Referans Tasarım Kütüphanesi:** Ajansın panelden yüklediği tasarımlar sektöre göre listelenir; işletme seçip kendi ürünüyle uyarlar. Panelde tasarım yokken altı hazır afiş gösterilir.
-* **Yazı, Fiyat ve Logo:** Kampanya, fiyat, yeni ürün ve sadece logo düzenleri. Telefonda çizilir, kredi harcamaz.
+* **Referans Tasarım Kütüphanesi:** Ajansın panelden yüklediği tasarımlar sektöre göre listelenir; işletme seçip kendi ürünüyle uyarlar.
+* **Tek Seferde Bitmiş Tasarım:** İşletme fotoğrafını, yazısını ve fiyatını baştan girer; ürünü, yazısı ve logosu yerleşmiş tasarımı alır. Yazıyı sonradan değiştirmek kredi harcamaz.
+* **Tasarıma Özel Yazı Stili:** Yazının yeri, hizası, yazı tipi ve rengi her tasarım için panelden seçilir.
 * **Hareketli Video:** Tasarım 5, 8 veya 12 saniyelik sessiz MP4 olur; yazılar sırayla belirir. Telefonda üretilir, kredi harcamaz.
 * **İşletme Bilgilerim:** Logo, ad, telefon, Instagram ve marka rengi bir kez girilir, tasarımlara kendiliğinden eklenir.
 * **Ürünü Koruyan Üretim:** Yalnızca arka plan ve ışık değişir (Stability AI Replace Background & Relight).
@@ -27,8 +28,7 @@ BuzzAI, sıradan ürün veya portre fotoğraflarını saniyeler içinde yüksek 
 * **Asenkron İşlemler:** Kotlin Coroutines
 * **Versiyon Kontrol:** Git & GitHub
 
-## 🎨 Ajans Stili
-Yeni afişlerin kuralları ve üç boyutlu sahne üreticisi `.claude/skills/ajans-stili/` klasöründedir.
+## 🎨 Arayüz
 Yazı tipi: Bricolage Grotesque (OFL, `app/src/main/assets/bricolage_grotesque_OFL.txt`).
 
 ## 🔑 Kurulum

@@ -19,16 +19,16 @@ import java.io.IOException
 
 data class GenerationRequest(
     val inputUri: String,
-    val concept: Concept,
-    /** Ajansın yayınladığı tasarım; seçildiyse hazır tasarımın yerine geçer. */
-    val design: Design?,
+    val design: Design,
+    /** Sahneye ek istek; referansın sahne tarifi sunucuda eklenir. */
     val note: String,
     val format: OutputFormat,
-    /** 0-100: düşükse orijinale yakın, yüksekse daha farklı. */
-    val changeLevel: Int
+    /** 0-100: düşükse ürün aynı kalır, yüksekse ortama uyar. */
+    val changeLevel: Int,
+    val spec: DesignSpec
 ) {
-    /** Referansın sahne tarifi sunucuda eklenir. */
-    val prompt get() = if (design != null) note.trim() else concept.promptWith(note)
+    /** Yazının altında kalmasın diye ürünün kaçınacağı kenarın payı. */
+    val textShare get() = if (spec.template.hasText) 0.24f else 0f
 }
 
 /** Fotoğrafı hazırlar, sunucuya gönderir ve sonucu kaydeder. Arka plan thread'inde çağrılır. */
@@ -50,21 +50,14 @@ class ImageGenerator(
                 auth = auth,
                 image = image,
                 mode = textPart("background"),
-                prompt = textPart(request.prompt),
+                prompt = textPart(request.note.trim()),
                 changeLevel = textPart(request.changeLevel.toString()),
-                designId = request.design?.let { textPart(it.id) },
-                reference = if (request.design == null) referenceOf(request.concept) else null
+                designId = textPart(request.design.id)
             )
         }
         val body = session.bodyOf(created)
         val result = if (created.code() == 202) awaitResult(jobId(body)) else body
         return store.saveResult(result.byteStream(), before = photo)
-    }
-
-    /** Yapay zeka, hazır tasarımın ürünsüz halini örnek alır. */
-    private fun referenceOf(concept: Concept): MultipartBody.Part {
-        val bytes = context.resources.openRawResource(concept.background).use { it.readBytes() }
-        return MultipartBody.Part.createFormData("reference", "reference.jpg", bytes.toRequestBody("image/jpeg".toMediaTypeOrNull()))
     }
 
     private fun jobId(body: ResponseBody): String =
@@ -107,7 +100,7 @@ class ImageGenerator(
             val target = request.format.size ?: ImageSizing.targetSize(source.width, source.height)
             // Arka plan zaten değişeceği için ürün kırpılmaz, etrafı doldurulur
             val keepWhole = request.format != OutputFormat.ORIGINAL
-            return if (keepWhole) fitInside(source, target) else cropTo(source, target)
+            return if (keepWhole) fitInside(source, target, request) else cropTo(source, target)
         } finally {
             glide.clear(load)
         }
@@ -118,16 +111,17 @@ class ImageGenerator(
             Canvas(result).drawBitmap(source, centerCropRect(source, target), Rect(0, 0, target.width, target.height), smooth)
         }
 
-    /** Fotoğrafın tamamını ortalar, boşluğu bulanık haliyle doldurur. */
-    private fun fitInside(source: Bitmap, target: ImageSizing.Size): Bitmap {
+    /** Fotoğrafın tamamını yazıya ayrılan kenarın dışına yerleştirir, boşluğu bulanık haliyle doldurur. */
+    private fun fitInside(source: Bitmap, target: ImageSizing.Size, request: GenerationRequest): Bitmap {
         val result = Bitmap.createBitmap(target.width, target.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(result)
         val blurred = Bitmap.createScaledBitmap(cropTo(source, target), 12, 12, true)
         canvas.drawBitmap(blurred, null, Rect(0, 0, target.width, target.height), smooth)
 
-        val fit = ImageSizing.fitSize(source.width, source.height, target)
+        val free = target.copy(height = (target.height * (1 - request.textShare)).toInt())
+        val fit = ImageSizing.fitSize(source.width, source.height, free)
         val left = (target.width - fit.width) / 2
-        val top = (target.height - fit.height) / 2
+        val top = (free.height - fit.height) / 2 + if (request.spec.style.position == "top") target.height - free.height else 0
         canvas.drawBitmap(source, null, Rect(left, top, left + fit.width, top + fit.height), smooth)
         return result
     }

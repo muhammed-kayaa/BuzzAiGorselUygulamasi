@@ -31,7 +31,10 @@ const PAGE = String.raw`<!DOCTYPE html>
   form { background: #141419; border-radius: 16px; padding: 20px; display: grid; gap: 16px; }
   label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
   small { color: #a1a1aa; font-weight: 400; }
-  input, textarea { width: 100%; background: #09090b; color: #fff; border: 1px solid #3a3a48; border-radius: 10px; padding: 12px; font: inherit; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  legend { padding: 0; margin-bottom: 12px; font-weight: 600; font-size: 14px; }
+  legend small { display: block; font-weight: 400; }
+  input, textarea, select { width: 100%; background: #09090b; color: #fff; border: 1px solid #3a3a48; border-radius: 10px; padding: 12px; font: inherit; }
   input[type=checkbox] { width: 20px; height: 20px; accent-color: #a855f7; }
   .row { display: flex; align-items: center; gap: 10px; }
   .two { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
@@ -78,6 +81,15 @@ const PAGE = String.raw`<!DOCTYPE html>
       </div>
       <label>Sahne tarifi (isteğe bağlı) <small>Ürünün adını yazma, yalnızca ortamı ve ışığı anlat. İngilizce daha iyi sonuç verir.</small>
         <textarea name="prompt" maxlength="500" rows="2" placeholder="Pink flowers, floating strawberries, soft daylight"></textarea></label>
+      <fieldset>
+        <legend>İşletmenin yazısı nasıl dursun? <small>Tasarımındaki yazıya en yakın olanı seç. Uygulama yazıyı, fiyatı ve logoyu buna göre yerleştirir.</small></legend>
+        <div class="two">
+          <label>Yeri <select name="text_position"><option value="bottom">Altta</option><option value="top">Üstte</option></select></label>
+          <label>Hizası <select name="text_align"><option value="left">Solda</option><option value="center">Ortada</option></select></label>
+          <label>Yazı tipi <select name="text_font"><option value="strong">Kalın ve düz</option><option value="modern">Modern</option><option value="elegant">Zarif, tırnaklı</option></select></label>
+          <label>Rengi <select name="text_tone"><option value="light">Beyaz (koyu görsele)</option><option value="dark">Siyah (açık görsele)</option></select></label>
+        </div>
+      </fieldset>
       <label>En fazla kaç işletme kullanabilir? <small>Boş bırakırsan sınırsız olur.</small>
         <input name="max_businesses" type="number" min="1" step="1" inputmode="numeric"></label>
       <label class="row"><input name="published" type="checkbox" checked> Hemen yayınla</label>
@@ -206,7 +218,7 @@ $("designForm").addEventListener("submit", async (event) => {
   $("save").textContent = "Yükleniyor…";
   try {
     const data = new FormData();
-    for (const name of ["title", "sector", "prompt", "max_businesses"]) data.append(name, form.elements[name].value);
+    for (const name of ["title", "sector", "prompt", "max_businesses", "text_position", "text_align", "text_font", "text_tone"]) data.append(name, form.elements[name].value);
     data.append("published", String(form.elements.published.checked));
     for (const name of ["image", "background"]) {
       const file = form.elements[name].files[0];

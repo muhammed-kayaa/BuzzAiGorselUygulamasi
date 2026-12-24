@@ -10,12 +10,12 @@ import com.example.buzzai.databinding.ItemPosterBinding
 /** Vitrinde yana kaydırılan afişler. */
 class PosterAdapter(private val onClick: (position: Int) -> Unit) : RecyclerView.Adapter<PosterAdapter.PosterViewHolder>() {
 
-    var posters: List<Poster> = emptyList()
+    var designs: List<Design> = emptyList()
         private set
 
-    fun submit(new: List<Poster>) {
-        if (new == posters) return
-        posters = new
+    fun submit(new: List<Design>) {
+        if (new == designs) return
+        designs = new
         notifyDataSetChanged()
     }
 
@@ -27,12 +27,12 @@ class PosterAdapter(private val onClick: (position: Int) -> Unit) : RecyclerView
         }
 
     override fun onBindViewHolder(holder: PosterViewHolder, position: Int) {
-        val poster = posters[position]
-        holder.binding.ivPoster.contentDescription = poster.title
-        holder.binding.ivPoster.alpha = if (poster.available) 1f else 0.4f
-        Glide.with(holder.binding.ivPoster).load(poster.image).centerCrop()
+        val design = designs[position]
+        holder.binding.ivPoster.contentDescription = design.title
+        holder.binding.ivPoster.alpha = if (design.available) 1f else 0.4f
+        Glide.with(holder.binding.ivPoster).load(design.imageUrl).centerCrop()
             .transition(DrawableTransitionOptions.withCrossFade()).into(holder.binding.ivPoster)
     }
 
-    override fun getItemCount() = posters.size
+    override fun getItemCount() = designs.size
 }

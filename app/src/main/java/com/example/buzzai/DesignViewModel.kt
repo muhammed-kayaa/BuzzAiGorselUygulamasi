@@ -35,12 +35,21 @@ class DesignViewModel(app: Application) : AndroidViewModel(app) {
 
     private var previewSource: Bitmap? = null
 
+    private var isOpened = false
+
+    /** Tasarımın yazılarıyla başlar; ekran dönünce yapılan değişiklikler korunur. */
+    fun open(spec: DesignSpec) {
+        if (isOpened) return
+        isOpened = true
+        _spec.value = spec
+    }
+
     fun edit(change: (DesignSpec) -> DesignSpec) = _spec.update(change)
 
     /** Küçük önizleme; görsel açılamazsa null. */
     suspend fun preview(imageUri: String, brand: BrandKit, spec: DesignSpec): Bitmap? = withContext(Dispatchers.Default) {
         val source = previewSource ?: ImageStore.decode(imageUri, PREVIEW_SIDE)?.also { previewSource = it }
-        source?.let { DesignRenderer(it, brand.logoBitmap(), brand, spec).render() }
+        source?.let { DesignRenderer(it, brand.logoBitmap(), brand, spec, getApplication()).render() }
     }
 
     fun save(imageUri: String, brand: BrandKit) {
@@ -50,7 +59,8 @@ class DesignViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val uri = withContext(Dispatchers.Default) {
                     val source = ImageStore.decode(imageUri) ?: throw IOException("Görsel bulunamadı")
-                    store.saveDesign(DesignRenderer(source, brand.logoBitmap(), brand, _spec.value).render())
+                    val spec = _spec.value
+                    store.saveDesign(DesignRenderer(source, brand.logoBitmap(), brand, spec, getApplication()).render(), imageUri, spec)
                 }
                 store.addToHistory(uri)
                 _saved.send(uri)

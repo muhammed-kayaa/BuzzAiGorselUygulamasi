@@ -14,7 +14,6 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true"
         android:scrollbars="none">
 
         <LinearLayout
@@ -24,10 +23,8 @@
 
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginBottom="16dp"
-                android:layout_weight="1"
-                android:minHeight="300dp"
+                android:layout_height="260dp"
+                android:layout_marginBottom="12dp"
                 android:paddingHorizontal="20dp">
 
                 <com.google.android.material.card.MaterialCardView
@@ -50,8 +47,8 @@
                         android:layout_gravity="center"
                         android:gravity="center"
                         android:orientation="vertical"
-                        android:paddingHorizontal="32dp"
-                        android:paddingBottom="24dp">
+                        android:paddingStart="16dp"
+                        android:paddingEnd="112dp">
 
                         <ImageView
                             android:layout_width="44dp"
@@ -74,7 +71,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:gravity="center"
-                            android:text="Ürün tek başına, önden ve aydınlık görünsün"
+                            android:text="Önden, tek başına ve aydınlık"
                             android:textSize="15sp" />
                     </LinearLayout>
 
@@ -118,6 +115,36 @@
                     android:visibility="gone" />
             </FrameLayout>
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="20dp">
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginBottom="0dp"
+                    android:text="Tasarımda ne yazsın?" />
+
+                <include
+                    android:id="@+id/fields"
+                    layout="@layout/fields_text" />
+
+                <Button
+                    android:id="@+id/btnBrand"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:tag="soft"
+                    android:text="Logonu ekle"
+                    android:textSize="16sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_marginBottom="0dp"
+                    android:text="Nerede paylaşacaksın?" />
+            </LinearLayout>
+
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -134,20 +161,6 @@
                     app:singleSelection="true">
 
                     <com.google.android.material.chip.Chip
-                        android:id="@+id/chipOriginal"
-                        style="@style/StudioChip"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Fotoğrafın boyutu" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/chipSquare"
-                        style="@style/StudioChip"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Kare" />
-
-                    <com.google.android.material.chip.Chip
                         android:id="@+id/chipPortrait"
                         style="@style/StudioChip"
                         android:layout_width="wrap_content"
@@ -160,6 +173,20 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Hikâye" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipSquare"
+                        style="@style/StudioChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Kare" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipOriginal"
+                        style="@style/StudioChip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Fotoğrafın boyutu" />
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
 

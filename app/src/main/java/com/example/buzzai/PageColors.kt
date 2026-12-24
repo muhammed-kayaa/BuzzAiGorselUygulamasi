@@ -49,9 +49,10 @@ data class PageColors(@param:ColorInt val background: Int, @param:ColorInt val i
             }
             is MaterialButton -> {
                 val content = if (view.tag == null) background else ink
-                view.backgroundTintList = enabled(if (view.tag == null) ink else if (view.tag == "soft") soft else Color.TRANSPARENT)
-                view.setTextColor(enabled(content))
-                view.iconTint = enabled(content)
+                val fill = if (view.tag == null) ink else if (view.tag == "soft") soft else Color.TRANSPARENT
+                view.backgroundTintList = enabled(fill, disabled = if (view.tag == null) faint else fill)
+                view.setTextColor(enabled(content, disabled = ink))
+                view.iconTint = enabled(content, disabled = ink)
                 view.rippleColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(content, 0x33))
             }
             is EditText -> {
@@ -88,10 +89,8 @@ data class PageColors(@param:ColorInt val background: Int, @param:ColorInt val i
     private fun checked(on: Int, off: Int) =
         ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(on, off))
 
-    private fun enabled(color: Int) = ColorStateList(
-        arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-        intArrayOf(ColorUtils.setAlphaComponent(color, Color.alpha(color) * 45 / 100), color)
-    )
+    private fun enabled(color: Int, disabled: Int) =
+        ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(disabled, color))
 
     companion object {
         val DEFAULT = PageColors(0xFFF3A99C.toInt(), 0xFF3D0D12.toInt())

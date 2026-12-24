@@ -31,7 +31,7 @@ class HomeFragment : PageFragment() {
     private val adapter = PosterAdapter { position ->
         if (position == binding.pager.currentItem) tryPoster() else binding.pager.currentItem = position
     }
-    private val posterColors = mutableMapOf<Any, PageColors>()
+    private val posterColors = mutableMapOf<String, PageColors>()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
@@ -42,6 +42,7 @@ class HomeFragment : PageFragment() {
         super.onViewCreated(view, savedInstanceState)
         setUpPager()
         binding.btnTry.setOnClickListener { tryPoster() }
+        binding.btnRetry.setOnClickListener { studio.refreshDesigns() }
         binding.btnSector.setOnClickListener { chooseSector() }
         binding.tvBrand.setOnClickListener { (activity as MainActivity).openTab(R.id.navProfile) }
 
@@ -49,7 +50,7 @@ class HomeFragment : PageFragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 studio.refreshDesigns()
                 studio.refreshCredits()
-                launch { studio.library.collectLatest { showPosters(); readColors(it.posters) } }
+                launch { studio.library.collectLatest { showPosters(); readColors(it.designs) } }
                 launch {
                     brand.brand.collect {
                         binding.tvBrand.text = it.name.ifBlank { "BuzzAI" }
@@ -81,17 +82,27 @@ class HomeFragment : PageFragment() {
         }
         binding.pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageScrolled(position: Int, offset: Float, offsetPixels: Int) = showColors(position, offset)
-            override fun onPageSelected(position: Int) = showPoster(position)
+            override fun onPageSelected(position: Int) {
+                showPoster(position)
+                // Kaydırmadan atlandıysa ara adımlar bildirilmez; açı ve renk burada tamamlanır
+                binding.pager.post {
+                    val pager = _binding?.pager ?: return@post
+                    if (pager.scrollState != ViewPager2.SCROLL_STATE_IDLE) return@post
+                    pager.requestTransform()
+                    showColors(pager.currentItem, 0f)
+                }
+            }
         })
     }
 
     private fun showPosters() {
-        val all = studio.library.value.posters
+        val all = studio.library.value.designs
         val sectors = all.map { it.sector }.distinct()
         // Vitrin ilk açılışta işletmenin kendi sektörüyle başlar
         val sector = (studio.shownSector ?: brand.brand.value.sector).takeIf { it in sectors }
         val posters = all.filter { sector == null || it.sector == sector }
 
+        showEmpty(all.isEmpty())
         binding.btnSector.text = sector ?: ALL_SECTORS
         binding.btnSector.isVisible = sectors.size > 1
         val position = posters.indexOfFirst { it.title == studio.shownPoster }.coerceAtLeast(0)
@@ -101,12 +112,26 @@ class HomeFragment : PageFragment() {
         showColors(position, 0f)
     }
 
+    private fun showEmpty(isEmpty: Boolean) {
+        val library = studio.library.value
+        binding.pager.isVisible = !isEmpty
+        binding.tvTitle.isVisible = !isEmpty
+        binding.layoutBottom.isVisible = !isEmpty
+        binding.layoutEmpty.isVisible = isEmpty
+        binding.btnRetry.isVisible = library.failed
+        binding.tvEmpty.text = when {
+            library.isLoading -> "Tasarımlar yükleniyor"
+            library.failed -> "Tasarımlar açılamadı. İnternet bağlantını kontrol et."
+            else -> "İlk tasarımlar hazırlanıyor. Çok yakında burada."
+        }
+    }
+
     private fun showPoster(position: Int) {
-        val poster = adapter.posters.getOrNull(position) ?: return
+        val poster = adapter.designs.getOrNull(position) ?: return
         studio.shownPoster = poster.title
         binding.tvTitle.text = poster.title
-        binding.tvPosition.text = "${position + 1} / ${adapter.posters.size}"
-        binding.tvPosition.contentDescription = "${adapter.posters.size} tasarımdan ${position + 1}."
+        binding.tvPosition.text = "${position + 1} / ${adapter.designs.size}"
+        binding.tvPosition.contentDescription = "${adapter.designs.size} tasarımdan ${position + 1}."
         binding.btnTry.isEnabled = poster.available
         binding.btnTry.text = if (poster.available) "Ürünümle dene" else "Kontenjan doldu"
     }
@@ -119,18 +144,18 @@ class HomeFragment : PageFragment() {
         setColors(here.blend(next, offset), animate = false)
     }
 
-    private fun colorsAt(position: Int) = adapter.posters.getOrNull(position)?.let { posterColors[it.image] }
+    private fun colorsAt(position: Int) = adapter.designs.getOrNull(position)?.let { posterColors[it.imageUrl] }
 
-    private suspend fun readColors(posters: List<Poster>) {
+    private suspend fun readColors(posters: List<Design>) {
         for (poster in posters) {
-            if (poster.image in posterColors) continue
-            posterColors[poster.image] = colorsOf(poster.image) ?: continue
-            if (adapter.posters.getOrNull(binding.pager.currentItem) == poster) showColors(binding.pager.currentItem, 0f)
+            if (poster.imageUrl in posterColors) continue
+            posterColors[poster.imageUrl] = colorsOf(poster.imageUrl) ?: continue
+            if (adapter.designs.getOrNull(binding.pager.currentItem) == poster) showColors(binding.pager.currentItem, 0f)
         }
     }
 
     private fun chooseSector() {
-        val sectors = listOf(ALL_SECTORS) + studio.library.value.posters.map { it.sector }.distinct()
+        val sectors = listOf(ALL_SECTORS) + studio.library.value.designs.map { it.sector }.distinct()
         PopupMenu(requireContext(), binding.btnSector).apply {
             sectors.forEach { menu.add(it) }
             setOnMenuItemClickListener {
@@ -148,7 +173,7 @@ class HomeFragment : PageFragment() {
     }
 
     private fun tryPoster() {
-        val poster = adapter.posters.getOrNull(binding.pager.currentItem)?.takeIf { it.available } ?: return
+        val poster = adapter.designs.getOrNull(binding.pager.currentItem)?.takeIf { it.available } ?: return
         studio.select(poster)
         openOnTop(StudioFragment())
     }

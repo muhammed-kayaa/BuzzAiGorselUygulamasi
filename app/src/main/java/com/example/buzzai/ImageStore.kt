@@ -4,9 +4,13 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.google.gson.Gson
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+
+/** Bitmiş tasarımın yeniden düzenlenmesi için gerekenler. */
+data class Recipe(val source: String, val spec: DesignSpec)
 
 /**
  * Görselleri uygulamanın kalıcı klasöründe tutar.
@@ -33,10 +37,11 @@ class ImageStore(private val context: Context) {
         return uri
     }
 
-    /** Yazı ve logo eklenmiş tasarımı kaydeder. */
-    fun saveDesign(bitmap: Bitmap): String {
+    /** Yazı ve logo eklenmiş tasarımı, sonradan düzenlenebilsin diye yazısız haliyle bağlantılı kaydeder. */
+    fun saveDesign(bitmap: Bitmap, sourceUri: String, spec: DesignSpec): String {
         val file = File(resultsDir, "$DESIGN_PREFIX${System.currentTimeMillis()}.png")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        recipeFile(file).writeText(Gson().toJson(Recipe(sourceUri, spec)))
         return Uri.fromFile(file).toString()
     }
 
@@ -67,11 +72,16 @@ class ImageStore(private val context: Context) {
 
     fun addToHistory(uri: String) = writeHistory(listOf(uri) + readHistory())
 
-    /** Görseli veya videoyu, varsa "önce" fotoğrafıyla birlikte kalıcı olarak siler. */
+    /** Görseli veya videoyu kalıcı olarak siler; yazısız hali başka tasarımda kullanılmıyorsa onu da siler. */
     fun delete(uri: String) {
-        beforeOf(uri)?.delete()
-        existingFile(uri)?.delete()
-        writeHistory(readHistory() - uri)
+        val source = recipeOf(uri)?.source ?: uri
+        existingFile(uri)?.let { recipeFile(it).delete(); it.delete() }
+        val rest = readHistory() - uri
+        writeHistory(rest)
+        if (source !in rest && rest.none { recipeOf(it)?.source == source }) {
+            beforeOf(source)?.delete()
+            existingFile(source)?.delete()
+        }
     }
 
     /** Kullanılmayan eski ham fotoğrafları siler. */
@@ -117,6 +127,14 @@ class ImageStore(private val context: Context) {
         /** Üstünde zaten yazı ve logo var mı? */
         fun isDesign(uri: String) = existingFile(uri)?.name?.startsWith(DESIGN_PREFIX) == true
 
+        /** Tasarımın yazısız hali ve yazıları; yazısız görselde veya eski sürümün tasarımında null. */
+        fun recipeOf(uri: String): Recipe? = existingFile(uri)
+            ?.let { recipeFile(it) }?.takeIf { it.isFile }
+            ?.let { runCatching { Gson().fromJson(it.readText(), Recipe::class.java) }.getOrNull() }
+            ?.takeIf { existingFile(it.source) != null }
+
+        private fun recipeFile(design: File) = File(design.parentFile, design.nameWithoutExtension + ".json")
+
         fun isVideo(uri: String) = uri.endsWith(VIDEO_SUFFIX)
 
         /** Kayıtlı görseli açar; uzun kenarı [maxSide] değerini aşarsa küçültür. */
@@ -128,7 +146,7 @@ class ImageStore(private val context: Context) {
         }
 
         /** Sonucun "önce" fotoğrafı; eski sürümde üretilenlerde yoktur. */
-        fun beforeOf(resultUri: String): File? = existingFile(resultUri)
+        fun beforeOf(resultUri: String): File? = existingFile(recipeOf(resultUri)?.source ?: resultUri)
             ?.let { File(it.parentFile, it.nameWithoutExtension + BEFORE_SUFFIX) }
             ?.takeIf { it.isFile }
 

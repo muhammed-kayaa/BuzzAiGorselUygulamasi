@@ -78,11 +78,15 @@ class ResultFragment : PageFragment() {
         binding.compareView.isComparing = before != null
         binding.tvCompareHint.isVisible = before != null
 
+        // Tasarımda yazısız haliyle ve yazılarıyla, yazısız görselde boş alanlarla açılır
         val url = imageUrl
-        binding.btnDesign.isVisible = url != null && ImageStore.existingFile(url) != null &&
-            !ImageStore.isDesign(url) && !isVideo
-        binding.btnDesign.setOnClickListener {
-            openOnTop(DesignFragment().apply { arguments = bundleOf("imageUrl" to url) })
+        val recipe = url?.let { ImageStore.recipeOf(it) }
+            ?: url?.takeIf { ImageStore.existingFile(it) != null && !ImageStore.isDesign(it) && !isVideo }?.let { Recipe(it, DesignSpec()) }
+        binding.layoutEdit.isVisible = recipe != null
+        if (recipe != null) {
+            binding.btnDesign.text = if (recipe.source != url) "Yazıyı değiştir" else "Yazı ekle"
+            binding.btnDesign.setOnClickListener { openOnTop(DesignFragment.of(recipe.source, recipe.spec)) }
+            binding.btnVideo.setOnClickListener { openOnTop(VideoFragment.of(recipe.source, recipe.spec)) }
         }
 
         binding.btnDownload.setOnClickListener {
