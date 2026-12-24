@@ -11,6 +11,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.isVisible
+import android.view.ViewGroup
+import android.view.View
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.Lifecycle
@@ -30,6 +34,13 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+
+            // Yazarken alt menü yer kaplamasın
+            val typing = insets.isVisible(WindowInsetsCompat.Type.ime())
+            findViewById<View>(R.id.bottomNav).isVisible = !typing
+            findViewById<View>(R.id.fragment_container).updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = if (typing) 0 else resources.getDimensionPixelSize(R.dimen.bottom_nav_space)
+            }
             insets
         }
 

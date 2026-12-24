@@ -9,6 +9,18 @@
         <item name="cornerSize">10dp</item>
     </style>
 
+    <style name="FormField" parent="Widget.AppCompat.EditText">
+        <item name="android:background">@drawable/studio_input_bg</item>
+        <item name="android:importantForAutofill" tools:targetApi="26">no</item>
+        <item name="android:layout_marginBottom">10dp</item>
+        <item name="android:minHeight">50dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textColorHint">#8B8B9A</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+
     <style name="StudioChip" parent="Widget.Material3.Chip.Filter">
         <item name="android:textColor">#FFFFFF</item>
         <item name="chipBackgroundColor">@color/chip_bg</item>

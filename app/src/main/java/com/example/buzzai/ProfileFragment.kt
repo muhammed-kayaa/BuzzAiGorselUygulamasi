@@ -58,6 +58,15 @@ class ProfileFragment : Fragment() {
             }
         }
 
+        // İŞLETME BİLGİLERİM
+        val brand = ViewModelProvider(requireActivity())[BrandViewModel::class.java]
+        binding.cardIsletme.setOnClickListener { openOnTop(BrandFragment()) }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                brand.brand.collect { binding.tvProfileName.text = it.name.ifBlank { "BuzzAI Kullanıcısı" } }
+            }
+        }
+
         // 1. KULLANICI AYARLARI (Göstermelik havalı menü açılır)
         binding.cardKullaniciAyarlari.setOnClickListener {
             val options = arrayOf("Profili Düzenle", "Şifre Değiştir", "Hesabı Sil")

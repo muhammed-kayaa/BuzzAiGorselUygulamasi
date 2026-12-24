@@ -61,6 +61,12 @@ class ResultFragment : Fragment() {
         binding.compareView.isComparing = before != null
         binding.tvCompareHint.isVisible = before != null
 
+        val url = imageUrl
+        binding.btnDesign.isVisible = url != null && ImageStore.existingFile(url) != null && !ImageStore.isDesign(url)
+        binding.btnDesign.setOnClickListener {
+            openOnTop(DesignFragment().apply { arguments = Bundle().apply { putString("imageUrl", url) } })
+        }
+
         binding.btnDownload.setOnClickListener {
             if (needsStoragePermission()) {
                 askStoragePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)

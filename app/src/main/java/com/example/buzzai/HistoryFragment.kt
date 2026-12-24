@@ -14,11 +14,21 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class HistoryFragment : Fragment() {
+
+    // Üstte açılan sayfadan her dönüşte artar; yeni tasarım listede görünsün
+    private val returned = MutableStateFlow(0)
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden) returned.value++
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -46,7 +56,7 @@ class HistoryFragment : Fragment() {
         val viewModel = ViewModelProvider(requireActivity())[StudioViewModel::class.java]
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.state.map { it.isGenerating }.distinctUntilChanged().collect {
+                viewModel.state.map { it.isGenerating }.distinctUntilChanged().combine(returned) { _, _ -> }.collect {
                     val items = store.history()
                     adapter.submitList(items)
                     tvEmpty.isVisible = items.isEmpty()

@@ -1,6 +1,7 @@
 package com.example.buzzai
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import java.io.File
 import java.io.IOException
@@ -29,6 +30,13 @@ class ImageStore(private val context: Context) {
         val uri = write(File(resultsDir, "$name.png"), stream)
         write(File(resultsDir, name + BEFORE_SUFFIX), before.inputStream())
         return uri
+    }
+
+    /** Yazı ve logo eklenmiş tasarımı kaydeder. */
+    fun saveDesign(bitmap: Bitmap): String {
+        val file = File(resultsDir, "$DESIGN_PREFIX${System.currentTimeMillis()}.png")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return Uri.fromFile(file).toString()
     }
 
     private fun write(file: File, stream: InputStream): String {
@@ -80,7 +88,11 @@ class ImageStore(private val context: Context) {
         const val PREFS_NAME = "BuzzAI_Prefs"
         const val KEY_RESULT = "STUDIO_URETILEN_GORSEL"
         private const val KEY_HISTORY = "BUZZAI_HISTORY"
+        private const val DESIGN_PREFIX = "design_"
         private const val BEFORE_SUFFIX = "_before.jpg"
+
+        /** Üstünde zaten yazı ve logo var mı? */
+        fun isDesign(uri: String) = existingFile(uri)?.name?.startsWith(DESIGN_PREFIX) == true
 
         /** Sonucun "önce" fotoğrafı; eski sürümde üretilenlerde yoktur. */
         fun beforeOf(resultUri: String): File? = existingFile(resultUri)
